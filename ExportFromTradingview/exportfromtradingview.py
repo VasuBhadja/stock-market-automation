@@ -14,22 +14,24 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 try:
     from TV_Filter.tradingviewfilter import function_to_filter
+    from config.cookiemanager import get_cookies
 except ImportError:
     # Fallback: add TV_Filter to path and try again
     tv_filter_path = os.path.join(os.path.dirname(__file__), '..', 'TV_Filter')
     sys.path.append(tv_filter_path)
-    from tradingviewfilter import function_to_filter
+    try:
+        from tradingviewfilter import function_to_filter
+        from config.cookiemanager import get_cookies
+    except ImportError:
+        from tradingviewfilter import function_to_filter
+        def get_cookies(site_name):
+            print(f"❌ Error: Could not import cookie manager for {site_name}!")
+            print(f"Please ensure config/cookiemanager.py exists and config/cookies/{site_name}_cookie.json has valid cookies.")
+            print(f"Export cookies from {site_name} and paste them into config/cookies/{site_name}_cookie.json")
+            exit(1)
 
-# =================================
-# TRADINGVIEW COOKIES
-# =================================
-cookies = {
-    '_sp_ses.cf1a': '*',
-    'device_t': 'RVo4bjow.mBpvnDrHaEcoaPc8aqqiYJ1tY_5xn-SG8cWh2c_vZRI',
-    '_sp_id.cf1a': '71ff3d01-c6c6-4af1-b137-7443c9a6d3a4.1755717360.55.1755973850.1755966563.9a7a3cb0-6b85-4468-bfc2-5014300f5221.0c356fdf-b6c3-4838-8289-880b8d3668a3.a7dd58ea-b12b-4944-b714-b9d157596dea.1755973850491.1',
-    'sessionid': 'b2faxprglzbbzj463ion03kdet7z3qnl',
-    'sessionid_sign': 'v3:bEK/gg7RkdH+8/NWVbtzxgYjrSdAT/X0PHICWV+QH6k=',
-}
+# Load cookies from config
+cookies = get_cookies('tradingview')
 
 # API endpoint
 url = "https://www.tradingview.com/api/v1/symbols_list/custom/"

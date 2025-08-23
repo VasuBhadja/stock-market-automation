@@ -1,0 +1,114 @@
+"""
+Cookie Manager for Multiple Sites
+Converts cookies from browser export format to usable dictionary format
+"""
+
+import json
+import os
+
+def get_cookies_path(site_name):
+    """Get the path to the specific site's cookie file"""
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    cookies_dir = os.path.join(current_dir, 'cookies')
+    return os.path.join(cookies_dir, f'{site_name}_cookie.json')
+
+def get_cookies(site_name):
+    """
+    Load cookies from site-specific cookie file and convert to dictionary format
+    
+    Args:
+        site_name: Name of the site (e.g., 'tradingview', 'stockscans', 'zerodha', etc.)
+    
+    Returns:
+        dict: Cookies in {name: value} format ready for requests
+    """
+    cookies_path = get_cookies_path(site_name)
+    
+    try:
+        with open(cookies_path, 'r', encoding='utf-8') as f:
+            content = f.read()
+            
+        # Debug: Check if file is empty
+        if not content.strip():
+            print(f"❌ Error: {site_name} cookie file is empty")
+            print(f"File path: {cookies_path}")
+            exit(1)
+            
+        # Debug: Show first few characters
+        print(f"🔍 First 50 characters of {site_name} cookie file: {repr(content[:50])}")
+        
+        cookies_json = json.loads(content)
+        
+        # Convert from browser export format to simple dictionary
+        cookies_dict = {}
+        for cookie in cookies_json:
+            name = cookie.get('name')
+            value = cookie.get('value')
+            if name and value is not None:
+                cookies_dict[name] = value
+        
+        print(f"✓ Loaded {len(cookies_dict)} cookies for {site_name}")
+        return cookies_dict
+        
+    except FileNotFoundError:
+        print(f"❌ Error: Cookies file not found at {cookies_path}")
+        print(f"Please export cookies from {site_name} and save them as {cookies_path}")
+        exit(1)
+    except json.JSONDecodeError as e:
+        print(f"❌ Error parsing {site_name} cookies file: {e}")
+        print(f"File path: {cookies_path}")
+        print(f"File size: {os.path.getsize(cookies_path)} bytes")
+        # Show first few lines for debugging
+        with open(cookies_path, 'r', encoding='utf-8') as f:
+            first_lines = f.read(200)
+        print(f"First 200 characters: {repr(first_lines)}")
+        exit(1)
+    except Exception as e:
+        print(f"❌ Error loading {site_name} cookies: {e}")
+        print(f"File path: {cookies_path}")
+        exit(1)
+
+def list_available_cookie_files():
+    """
+    List all available cookie files in the cookies directory
+    
+    Returns:
+        list: List of site names that have cookie files
+    """
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    cookies_dir = os.path.join(current_dir, 'cookies')
+    
+    if not os.path.exists(cookies_dir):
+        return []
+    
+    cookie_files = []
+    for filename in os.listdir(cookies_dir):
+        if filename.endswith('_cookie.json'):
+            site_name = filename.replace('_cookie.json', '')
+            cookie_files.append(site_name)
+    
+    return cookie_files
+
+# Backward compatibility functions
+def get_tradingview_cookies():
+    """Get TradingView cookies (backward compatibility)"""
+    return get_cookies('tradingview')
+
+def get_stockscans_cookies():
+    """Get StockScans cookies (backward compatibility)"""
+    return get_cookies('stockscans')
+
+if __name__ == "__main__":
+    # Test the cookie loading
+    available_sites = list_available_cookie_files()
+    print(f"Available cookie files for sites: {available_sites}")
+    
+    for site in available_sites:
+        print(f"\nTesting {site} cookies:")
+        try:
+            cookies = get_cookies(site)
+            for name, value in cookies.items():
+                print(f"  {name}: {value[:20]}...")
+        except SystemExit:
+            print(f"  Failed to load {site} cookies")
+            break
