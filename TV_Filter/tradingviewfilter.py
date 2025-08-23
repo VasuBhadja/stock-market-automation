@@ -1,6 +1,6 @@
 import argparse 
 
-def function_to_filter(text):
+def function_to_filter(text, input_filename):
     print(f"Filtering text: {text}")
     
     # Split by commas and strip whitespace
@@ -12,11 +12,12 @@ def function_to_filter(text):
     print(f"Original items count: {len(items)}")
     print(f"Filtered items count: {len(filtered_items)}")
     
-    # Save all filtered items to unchunked.txt (not split into 100 items)
+    # Save all filtered items to {inputfilename}_filtered.txt (not split into 100 items)
+    full_output_filename = f"TV_Filter/{input_filename}_full_output_filtered.txt"
     unchunked_output = ",".join(filtered_items)
-    with open("fulloutput.txt", 'w') as f:
+    with open(full_output_filename, 'w') as f:
         f.write(unchunked_output)
-    print(f"Written {len(filtered_items)} filtered items to fulloutput.txt")
+    print(f"Written {len(filtered_items)} filtered items to {full_output_filename}")
     
     # Split into chunks of 100 items each
     chunk_size = 100
@@ -25,9 +26,9 @@ def function_to_filter(text):
     # Write to output files
     for i, chunk in enumerate(chunks):
         if i == 0:
-            filename = "output.txt"
+            filename = f"TV_Filter/{input_filename}_filtered.txt"
         else:
-            filename = f"output{i}.txt"
+            filename = f"TV_Filter/{input_filename}_filtered{i}.txt"
         
         # Join items with commas and write to file
         output_text = ",".join(chunk)
@@ -41,17 +42,35 @@ def function_to_filter(text):
 
 def main():
     parser = argparse.ArgumentParser(description="TradingView filter")
-    # No file argument needed - always use input.txt
+    parser.add_argument("input_files", nargs="+", help="Input file names (without .txt extension)")
     
-    # Read the text from input.txt
-    try:
-        with open("B.txt", 'r') as f:
-            text = f.read().strip()
-        function_to_filter(text)
-    except FileNotFoundError:
-        print("Error: File 'input.txt' not found.")
-    except Exception as e:
-        print(f"Error reading file: {e}")
+    args = parser.parse_args()
+    
+    print(f"Processing {len(args.input_files)} file(s): {args.input_files}")
+    
+    # Process each input file
+    for input_file in args.input_files:
+        print(f"\n{'='*50}")
+        print(f"Processing: {input_file}")
+        print(f"{'='*50}")
+        
+        # Construct the file path
+        input_file_path = f"ExportFromTradingView/{input_file}.txt"
+        
+        # Read the text from the specified input file
+        try:
+            with open(input_file_path, 'r', encoding='utf-8') as f:
+                text = f.read().strip()
+            function_to_filter(text, input_file)
+            print(f"✓ Successfully processed {input_file}")
+        except FileNotFoundError:
+            print(f"✗ Error: File '{input_file_path}' not found.")
+        except Exception as e:
+            print(f"✗ Error reading file '{input_file}': {e}")
+    
+    print(f"\n{'='*50}")
+    print(f"Completed processing all {len(args.input_files)} file(s)")
+    print(f"{'='*50}")
     return
 
 if __name__ == "__main__":
