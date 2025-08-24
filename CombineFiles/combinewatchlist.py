@@ -6,6 +6,7 @@ Combines multiple watchlist files from TV_Filter directory into a single B.txt f
 import os
 import sys
 import argparse
+import shutil
 
 def get_tv_filter_dir():
     """Get the path to the TV_Filter directory"""
@@ -134,10 +135,22 @@ def combine_watchlists(watchlist_names):
     success = save_combined_symbols(unique_symbols, output_path)
     
     if success:
+        # Also copy to ImportToTV directory
+        parent_dir = os.path.dirname(current_dir)
+        import_tv_dir = os.path.join(parent_dir, 'ImportToTV')
+        
+        if not os.path.exists(import_tv_dir):
+            print(f"{import_tv_dir} Directory does not exist")
+
+        import_tv_output_path = os.path.join(import_tv_dir, 'B.txt')
+        shutil.copy2(output_path, import_tv_output_path)
+        print(f"✓ B.txt also copied to ImportToTV directory")
+        
         print(f"\n✅ Successfully combined {len(processed_files)} files:")
         for file_name in processed_files:
             print(f"  - {file_name}.txt")
         print(f"📝 Output: B.txt ({len(unique_symbols)} unique symbols)")
+        print(f"📂 Saved in: CombineFiles/ and ImportToTV/")
     
     return success
 

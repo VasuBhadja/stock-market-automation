@@ -142,11 +142,11 @@ def import_symbols_to_tradingview(symbols_list, watchlist_id):
 
 def load_symbols_from_file(file_path):
     """
-    Load symbols from a CSV file containing comma-separated symbols
+    Load symbols from a TXT file containing comma-separated symbols
     Each symbol will be wrapped in quotes and returned as a list
     
     Args:
-        file_path: Path to the CSV file containing symbols
+        file_path: Path to the TXT file containing symbols
     
     Returns:
         list: List of quoted symbols ready for TradingView API
@@ -194,20 +194,20 @@ def process_single_watchlist(watchlist_name, watchlist_mappings, clear_watchlist
         print(f"Available watchlists: {', '.join(available_watchlists)}")
         return False
     
-    # Construct CSV filename from watchlist name
-    csv_file = f"ImportToTV/{watchlist_name}.csv"
+    # Construct TXT filename from watchlist name
+    txt_file = f"ImportToTV/{watchlist_name}.txt"
     
     print(f"\n{'='*60}")
     print(f"PROCESSING WATCHLIST: {watchlist_name}")
     print(f"{'='*60}")
-    print(f"CSV File: {csv_file}")
+    print(f"TXT File: {txt_file}")
     print(f"Watchlist ID: {watchlist_id}")
     
-    # Load symbols from CSV file
-    symbols_to_import = load_symbols_from_file(csv_file)
+    # Load symbols from TXT file
+    symbols_to_import = load_symbols_from_file(txt_file)
     
     if not symbols_to_import:
-        print(f"✗ No symbols found in {csv_file}")
+        print(f"✗ No symbols found in {txt_file}")
         return False
     
     print(f"Total symbols to import: {len(symbols_to_import)}")
@@ -234,9 +234,9 @@ def process_single_watchlist(watchlist_name, watchlist_mappings, clear_watchlist
         return False
 
 def main():
-    parser = argparse.ArgumentParser(description="Import symbols from CSV files to TradingView watchlists")
+    parser = argparse.ArgumentParser(description="Import symbols from TXT files to TradingView watchlists")
     parser.add_argument("watchlist_names", nargs="+", type=str, 
-                      help="Watchlist name(s) (will look for {watchlist_name}.csv files). Can specify multiple watchlists separated by spaces.")
+                      help="Watchlist name(s) (will look for {watchlist_name}.txt files). Can specify multiple watchlists separated by spaces.")
     parser.add_argument("--clear-watchlist", action="store_true",
                       help="Clear the watchlist(s) before importing symbols")
     

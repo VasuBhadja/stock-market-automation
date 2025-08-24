@@ -1,6 +1,8 @@
 import requests
 import csv
 import urllib.parse
+import shutil
+import os
 
 dashboard_url = "https://chartink.com/dashboard/357847"
 api_url = "https://chartink.com/widget/process"
@@ -69,9 +71,21 @@ def fetch_and_save_scan(session, headers, payload, filename, scan_name):
             # Format symbols with NSE: prefix and join with commas
             formatted_symbols = ",".join([f"NSE:{symbol}" for symbol in data["groups"]])
 
-            with open(f"ChartinkScrapper/{filename}", "w", encoding="utf-8") as f:
+            # Save to ChartinkScrapper directory
+            chartink_file_path = f"ChartinkScrapper/{filename}"
+            with open(chartink_file_path, "w", encoding="utf-8") as f:
                 f.write(formatted_symbols)
             print(f"✅ {scan_name} data saved to {filename}")
+            
+            # Also copy to ImportToTV directory
+            import_tv_dir = "ImportToTV"
+            if not os.path.exists(import_tv_dir):
+                print(f"{import_tv_dir} Directory does not exist")
+
+            import_tv_file_path = f"{import_tv_dir}/{filename}"
+            shutil.copy2(chartink_file_path, import_tv_file_path)
+            print(f"✅ {scan_name} data copied to ImportToTV/{filename}")
+            
             print(f"✅ {scan_name} symbols: {formatted_symbols}")
         else:
             print(f"⚠️ No data found in {scan_name} response")
@@ -96,6 +110,6 @@ headers = {
 }
 
 # Step 4: Fetch all three scans
-fetch_and_save_scan(session, headers, payload_top_gainers, "Top gainers %.csv", "Top Gainers")
-fetch_and_save_scan(session, headers, payload_volume_scan, "Volume Scan.csv", "Volume Scan")
-fetch_and_save_scan(session, headers, payload_52_week_high, "Stocks at 52 week high.csv", "Stocks at 52 week high")
+fetch_and_save_scan(session, headers, payload_top_gainers, "Top gainers %.txt", "Top Gainers")
+fetch_and_save_scan(session, headers, payload_volume_scan, "Volume Scan.txt", "Volume Scan")
+fetch_and_save_scan(session, headers, payload_52_week_high, "Stocks at 52 week high.txt", "Stocks at 52 week high")
