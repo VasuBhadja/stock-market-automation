@@ -13,12 +13,12 @@ import os
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 try:
-    from config.fetchwatchlistIDs import fetch_watchlist_mappings, list_available_watchlists
+    from config.fetchTVwatchlistIDs import fetch_watchlist_mappings, list_available_watchlists
     from config.cookiemanager import get_cookies
 except ImportError:
     print("❌ Error: Could not import config modules!")
     print("Please ensure the following files exist:")
-    print("  - config/fetchwatchlistIDs.py")
+    print("  - config/fetchTVwatchlistIDs.py")
     print("  - config/cookiemanager.py") 
     print("  - config/cookies/tradingview_cookie.json (with valid cookies)")
     print("\nExport cookies from your browser and paste them into the appropriate cookie file")

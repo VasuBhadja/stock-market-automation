@@ -13,7 +13,7 @@ def function_to_filter(text, input_filename):
     print(f"Filtered items count: {len(filtered_items)}")
     
     # Save all filtered items to {inputfilename}_filtered.txt (not split into 100 items)
-    full_output_filename = f"TV_Filter/{input_filename}_full_output_filtered.txt"
+    full_output_filename = f"TV_Filter/{input_filename}.txt"
     unchunked_output = ",".join(filtered_items)
     with open(full_output_filename, 'w') as f:
         f.write(unchunked_output)
@@ -25,10 +25,7 @@ def function_to_filter(text, input_filename):
     
     # Write to output files
     for i, chunk in enumerate(chunks):
-        if i == 0:
-            filename = f"TV_Filter/{input_filename}_filtered.txt"
-        else:
-            filename = f"TV_Filter/{input_filename}_filtered{i}.txt"
+        filename = f"TV_Filter/{input_filename}{i}.txt"
         
         # Join items with commas and write to file
         output_text = ",".join(chunk)

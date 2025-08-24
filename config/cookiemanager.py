@@ -10,7 +10,48 @@ def get_cookies_path(site_name):
     """Get the path to the specific site's cookie file"""
     current_dir = os.path.dirname(os.path.abspath(__file__))
     cookies_dir = os.path.join(current_dir, 'cookies')
-    return os.path.join(cookies_dir, f'{site_name}_cookie.json')
+    
+    # Check for different file extensions
+    json_path = os.path.join(cookies_dir, f'{site_name}_cookie.json')
+    txt_path = os.path.join(cookies_dir, f'{site_name}_cookie.txt')
+    
+    # Prefer .txt for stockscans, .json for others
+    if site_name == 'stockscans':
+        if os.path.exists(txt_path):
+            return txt_path
+        elif os.path.exists(json_path):
+            return json_path
+    else:
+        if os.path.exists(json_path):
+            return json_path
+        elif os.path.exists(txt_path):
+            return txt_path
+    
+    # Default fallback
+    return json_path if site_name != 'stockscans' else txt_path
+
+def parse_cookie_string(cookie_string):
+    """
+    Parse raw cookie string (like from browser) into dictionary
+    
+    Args:
+        cookie_string: Raw cookie string like "_ga=value1; authtoken=value2; _ga_6GLNXH796V=value3"
+    
+    Returns:
+        dict: Cookies in {name: value} format
+    """
+    cookies_dict = {}
+    
+    # Split by semicolon and process each cookie
+    cookie_pairs = cookie_string.split(';')
+    
+    for pair in cookie_pairs:
+        pair = pair.strip()
+        if '=' in pair:
+            name, value = pair.split('=', 1)  # Split only on first '=' in case value contains '='
+            cookies_dict[name.strip()] = value.strip()
+    
+    return cookies_dict
 
 def get_cookies(site_name):
     """
@@ -37,15 +78,26 @@ def get_cookies(site_name):
         # Debug: Show first few characters
         print(f"🔍 First 50 characters of {site_name} cookie file: {repr(content[:50])}")
         
-        cookies_json = json.loads(content)
-        
-        # Convert from browser export format to simple dictionary
-        cookies_dict = {}
-        for cookie in cookies_json:
-            name = cookie.get('name')
-            value = cookie.get('value')
-            if name and value is not None:
-                cookies_dict[name] = value
+        # Determine file format based on file extension and content
+        if cookies_path.endswith('.txt'):
+            # Raw cookie string format (like for StockScans)
+            cookies_dict = parse_cookie_string(content.strip())
+        else:
+            # JSON format (like for TradingView)
+            try:
+                cookies_json = json.loads(content)
+                
+                # Convert from browser export format to simple dictionary
+                cookies_dict = {}
+                for cookie in cookies_json:
+                    name = cookie.get('name')
+                    value = cookie.get('value')
+                    if name and value is not None:
+                        cookies_dict[name] = value
+            except json.JSONDecodeError:
+                # If JSON parsing fails, try treating as raw cookie string
+                print(f"⚠️  JSON parsing failed for {site_name}, treating as raw cookie string")
+                cookies_dict = parse_cookie_string(content.strip())
         
         print(f"✓ Loaded {len(cookies_dict)} cookies for {site_name}")
         return cookies_dict
@@ -62,6 +114,9 @@ def get_cookies(site_name):
         with open(cookies_path, 'r', encoding='utf-8') as f:
             first_lines = f.read(200)
         print(f"First 200 characters: {repr(first_lines)}")
+        print(f"💡 Tip: For {site_name}, you can use either:")
+        print(f"   - JSON format in {site_name}_cookie.json")
+        print(f"   - Raw cookie string in {site_name}_cookie.txt")
         exit(1)
     except Exception as e:
         print(f"❌ Error loading {site_name} cookies: {e}")
@@ -83,9 +138,10 @@ def list_available_cookie_files():
     
     cookie_files = []
     for filename in os.listdir(cookies_dir):
-        if filename.endswith('_cookie.json'):
-            site_name = filename.replace('_cookie.json', '')
-            cookie_files.append(site_name)
+        if filename.endswith('_cookie.json') or filename.endswith('_cookie.txt'):
+            site_name = filename.replace('_cookie.json', '').replace('_cookie.txt', '')
+            if site_name not in cookie_files:
+                cookie_files.append(site_name)
     
     return cookie_files
 
