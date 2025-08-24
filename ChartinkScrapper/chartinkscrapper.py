@@ -110,6 +110,6 @@ headers = {
 }
 
 # Step 4: Fetch all three scans
-fetch_and_save_scan(session, headers, payload_top_gainers, "Top gainers %.txt", "Top Gainers")
-fetch_and_save_scan(session, headers, payload_volume_scan, "Volume Scan.txt", "Volume Scan")
-fetch_and_save_scan(session, headers, payload_52_week_high, "Stocks at 52 week high.txt", "Stocks at 52 week high")
+fetch_and_save_scan(session, headers, payload_top_gainers, "Chartink_Top gainers %.txt", "Top Gainers")
+fetch_and_save_scan(session, headers, payload_volume_scan, "Chartink_Volume Scan.txt", "Volume Scan")
+fetch_and_save_scan(session, headers, payload_52_week_high, "Chartink_Stocks at 52 week high.txt", "Stocks at 52 week high")
