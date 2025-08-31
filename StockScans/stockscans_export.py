@@ -183,13 +183,51 @@ def save_to_csv(table_data, watchlist_name, output_directory):
         print(f"   ❌ Error saving CSV for {watchlist_name}: {e}")
         return False
 
+def expand_watchlist_patterns(specific_watchlists, all_watchlists):
+    """
+    Expand watchlist patterns like 'A' to include all numbered variations ('A0', 'A1', 'A2', etc.)
+    
+    Args:
+        specific_watchlists (list): List of watchlist patterns (e.g., ['A', 'B'])
+        all_watchlists (dict): All available watchlists from StockScans
+    
+    Returns:
+        list: Expanded list of watchlist names
+    """
+    expanded_watchlists = set()
+    
+    for pattern in specific_watchlists:
+        # Check for exact matches first
+        if pattern in all_watchlists:
+            expanded_watchlists.add(pattern)
+            print(f"✅ Found exact match: {pattern}")
+        
+        # Look for numbered variations (e.g., A -> A0, A1, A2, etc.)
+        numbered_matches = []
+        for watchlist_name in all_watchlists.keys():
+            # Check if watchlist starts with pattern followed by a digit
+            if watchlist_name.startswith(pattern) and len(watchlist_name) > len(pattern):
+                remaining = watchlist_name[len(pattern):]
+                if remaining.isdigit():  # Check if remaining part is a number
+                    numbered_matches.append(watchlist_name)
+                    expanded_watchlists.add(watchlist_name)
+        
+        if numbered_matches:
+            numbered_matches.sort()  # Sort numerically
+            print(f"✅ Found numbered variations for '{pattern}': {', '.join(numbered_matches)}")
+        else:
+            print(f"⚠️  No numbered variations found for pattern '{pattern}'")
+    
+    return list(expanded_watchlists)
+
 def export_all_watchlists(output_directory=None, specific_watchlists=None):
     """
     Export all watchlists or specific ones to CSV files
     
     Args:
         output_directory (str): Directory to save CSV files (default: StockScansDownloadedFiles)
-        specific_watchlists (list): List of specific watchlist names to export (default: all)
+        specific_watchlists (list): List of specific watchlist names/patterns to export (default: all)
+                                   Patterns like 'A' will expand to 'A0', 'A1', 'A2', etc.
     
     Returns:
         dict: Summary of export results
@@ -211,14 +249,22 @@ def export_all_watchlists(output_directory=None, specific_watchlists=None):
     
     # Filter watchlists if specific ones requested
     if specific_watchlists:
+        print(f"\n🎯 Expanding watchlist patterns: {', '.join(specific_watchlists)}")
+        
+        # Expand patterns to include numbered variations
+        expanded_watchlists = expand_watchlist_patterns(specific_watchlists, watchlist_mappings)
+        
+        if not expanded_watchlists:
+            print("❌ No matching watchlists found for the specified patterns")
+            return {"success": 0, "failed": 0, "total": 0}
+        
+        print(f"📋 Final watchlist selection: {', '.join(sorted(expanded_watchlists))}")
+        
+        # Filter mappings to only include expanded watchlists
         filtered_mappings = {
             name: id for name, id in watchlist_mappings.items() 
-            if name in specific_watchlists
+            if name in expanded_watchlists
         }
-        
-        missing_watchlists = set(specific_watchlists) - set(filtered_mappings.keys())
-        if missing_watchlists:
-            print(f"⚠️  Warning: These watchlists were not found: {', '.join(missing_watchlists)}")
         
         watchlist_mappings = filtered_mappings
     
@@ -299,14 +345,16 @@ def main():
         epilog="""
 Examples:
   python stockscans_export.py                    # Export all watchlists
-  python stockscans_export.py Test B-1           # Export specific watchlists
+  python stockscans_export.py A B                # Export A0,A1,A2... and B0,B1,B2... (if they exist)
+  python stockscans_export.py Test B-1           # Export exact matches: Test and B-1
   python stockscans_export.py --output ./data    # Custom output directory
         """
     )
     parser.add_argument(
         'watchlists', 
         nargs='*', 
-        help='Specific watchlist names to export (default: all watchlists)'
+        help='Specific watchlist names/patterns to export (default: all watchlists). '
+             'Patterns like "A" will expand to include A0, A1, A2, etc. if they exist.'
     )
     parser.add_argument(
         '--output', 

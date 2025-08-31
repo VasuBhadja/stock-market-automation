@@ -71,12 +71,12 @@ def get_cookies(site_name):
             
         # Debug: Check if file is empty
         if not content.strip():
-            print(f"❌ Error: {site_name} cookie file is empty")
+            print(f"[ERROR] Error: {site_name} cookie file is empty")
             print(f"File path: {cookies_path}")
             exit(1)
             
         # Debug: Show first few characters
-        print(f"🔍 First 50 characters of {site_name} cookie file: {repr(content[:50])}")
+        print(f"[DEBUG] First 50 characters of {site_name} cookie file: {repr(content[:50])}")
         
         # Determine file format based on file extension and content
         if cookies_path.endswith('.txt'):
@@ -103,23 +103,23 @@ def get_cookies(site_name):
         return cookies_dict
         
     except FileNotFoundError:
-        print(f"❌ Error: Cookies file not found at {cookies_path}")
+        print(f"[ERROR] Error: Cookies file not found at {cookies_path}")
         print(f"Please export cookies from {site_name} and save them as {cookies_path}")
         exit(1)
     except json.JSONDecodeError as e:
-        print(f"❌ Error parsing {site_name} cookies file: {e}")
+        print(f"[ERROR] Error parsing {site_name} cookies file: {e}")
         print(f"File path: {cookies_path}")
         print(f"File size: {os.path.getsize(cookies_path)} bytes")
         # Show first few lines for debugging
         with open(cookies_path, 'r', encoding='utf-8') as f:
             first_lines = f.read(200)
         print(f"First 200 characters: {repr(first_lines)}")
-        print(f"💡 Tip: For {site_name}, you can use either:")
+        print(f"[TIP] Tip: For {site_name}, you can use either:")
         print(f"   - JSON format in {site_name}_cookie.json")
         print(f"   - Raw cookie string in {site_name}_cookie.txt")
         exit(1)
     except Exception as e:
-        print(f"❌ Error loading {site_name} cookies: {e}")
+        print(f"[ERROR] Error loading {site_name} cookies: {e}")
         print(f"File path: {cookies_path}")
         exit(1)
 
