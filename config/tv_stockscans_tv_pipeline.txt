@@ -1,1 +1,1 @@
-ABC,DEF, Current Trades 
+A, B, Big Bases, Current Trades, Exited Trades, FNO, Focused List, Funda Priority List, 

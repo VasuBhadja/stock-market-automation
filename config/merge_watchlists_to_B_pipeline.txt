@@ -1,1 +1,1 @@
-Chartink_Top gainers %,Chartink_Volume Scan, Chartink_Stocks at 52 week high
+Action to be taken,Chartink_Stocks at 52 week high,Chartink_Volume Scan,Current Trades
