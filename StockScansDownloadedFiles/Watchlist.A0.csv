@@ -1,0 +1,56 @@
+companyId,Fundamentals Source,Name,Industry,Sector,Market Capitalization,Returns 1W,Returns 1M,Returns 3M,Revenue Growth YoY,PAT Growth YoY
+NSE:LLOYDSENT,C,Lloyds Enterprises Ltd,Trading,Trading,10821.73,-1.5,-5.61,25.4,2.39,1269.85
+NSE:HARIOMPIPE,C,Hariom Pipe Industries Ltd,Steel- Tubes/Pipes,Steel,1496.03,-1.53,7.85,24.86,34.32,34.78
+NSE:GALLANTT,C,Gallantt Ispat Ltd,Steel Products,Steel,13872.45,-6.57,-15.57,24.3,-2.75,42.6
+NSE:TATVA,C,Tatva Chintan Pharma Chem Ltd,Speciality Chemicals,Chemicals,2433.48,-6.04,-9.12,13.16,10.81,27.64
+NSE:POCL,C,Pondy Oxides & Chemicals Ltd,Recycling,Non Ferrous Metals,3026.59,-4.04,-10.2,37.92,35.49,94.21
+NSE:HUBTOWN,C,Hubtown Ltd,Realty- Construction & Contracting,Realty,4787.38,2.14,5.56,97.64,55.76,1255.7
+NSE:DEEPINDS,C,Deep Industries Ltd,Power- Generation/Distribution,Crude Oil & Natural Gas,3436.16,-2.59,21.01,29.0,61.59,59.27
+NSE:PFIZER,S,Pfizer Ltd,Pharma- MNC bulk Drugs,Pharmaceuticals,23587.53,-9.04,-2.29,-7.69,7.14,27.23
+NSE:ALKEM,C,Alkem Laboratories Ltd,Pharma- Formulators,Pharmaceuticals,63411.3,-2.26,4.59,0.17,11.19,21.46
+NSE:CAPLIPOINT,C,Caplin Point Laboratories Ltd,Pharma- Formulators,Pharmaceuticals,15951.81,-3.21,0.62,-2.96,11.17,20.69
+NSE:EMCURE,C,Emcure Pharmaceuticals Ltd,Pharma- Formulators,Pharmaceuticals,26406.09,-6.68,-1.1,3.07,15.72,40.76
+NSE:ZYDUSLIFE,C,Zydus Lifesciences Ltd,Pharma- Formulators,Pharmaceuticals,98716.59,-0.78,-1.39,6.09,5.9,1.57
+NSE:WINDLAS,C,Windlas Biotech Ltd,Pharma CDMO,Pharmaceuticals,2092.58,-1.33,-0.55,6.25,19.95,31.01
+NSE:SENORES,C,Senores Pharmaceuticals Ltd,Pharma- API,Pharmaceuticals,3178.39,-4.71,-1.96,33.13,71.65,94.13
+NSE:MOLDTKPAC,S,Mold-Tek Packaging Ltd,Packaging- Plastic & Plastic Products,Packaging,2606.48,-1.01,-2.14,17.96,22.29,35.51
+NSE:FEDFINA,S,Fedbank Financial Services Ltd,NBFC- Others,Finance,5064.32,-4.48,2.6,42.74,8.88,6.81
+NSE:ABCAPITAL,C,Aditya Birla Capital Ltd,NBFC- Others,Finance,72578.01,-2.97,10.11,25.57,9.57,9.18
+NSE:SARDAEN,C,Sarda Energy & Minerals Ltd,Mining/Minerals- Iron Ore,Steel,21084.73,0.26,34.14,36.86,76.32,117.52
+NSE:RATEGAIN,C,Rategain Travel Technologies Ltd,IT Product Companies,IT - Software,6043.2,3.38,15.05,14.08,4.97,3.42
+NSE:ITDCEM,C,ITD Cementation India Ltd,Infra- Construction & Contracting,Infrastructure Developers & Operators,12164.28,-7.21,-7.27,-2.31,6.76,36.96
+NSE:INDRAMEDCO,S,Indraprastha Medical Corporation Ltd,Hospitals,Healthcare,4024.44,-4.46,-5.38,-2.15,4.94,14.94
+NSE:YATHARTH,C,Yatharth Hospital & Trauma Care Services Ltd,Hospitals,Healthcare,6697.11,-2.95,10.8,35.18,21.72,38.38
+NSE:HCG,C,Healthcare Global Enterprises Ltd,Hospitals,Healthcare,9393.11,-0.58,14.79,24.91,16.66,-56.13
+NSE:ASAHIINDIA,C,Asahi India Glass Ltd,Glass & Glass Products,Glass & Glass Products,20329.61,-5.27,0.54,9.26,8.48,-28.56
+NSE:KIRLOSENG,C,Kirloskar Oil Engines Ltd,Gensets,Capital Goods-Non Electrical Equipment,13050.41,-5.32,-2.43,0.86,8.08,-11.2
+NSE:KRBL,C,KRBL Ltd,FMCG- Rice,FMCG,9867.44,-8.92,8.48,20.27,32.12,73.96
+NSE:VINCOFE,C,Vintage Coffee & Beverages Ltd,FMCG- Beverages,Retail,1902.21,-5.8,-4.79,26.37,132.68,212.75
+NSE:TFCILTD,S,Tourism Finance Corporation of India Ltd,Finance- Term-Lending Institutions,Finance,2787.59,-2.59,9.47,37.4,3.09,20.31
+NSE:POONAWALLA,C,Poonawalla Fincorp Ltd,Finance & Investments- Retail,Finance,33626.75,-7.29,3.83,6.91,34.41,-78.54
+NSE:MANAPPURAM,C,Manappuram Finance Ltd,Finance & Investments- Gold Finance,Finance,22130.04,-1.99,1.0,12.79,-9.08,-76.2
+NSE:JMFINANCIL,C,JM Financial Ltd,Finance- Capital Markets- Wealth Management,Finance,16969.97,-8.05,8.63,40.52,3.18,146.3
+NSE:MOTILALOFS,C,Motilal Oswal Financial Services Ltd,Finance- Capital Markets- Brokers,Stock/ Commodity Brokers,51473.14,-7.74,-8.54,5.85,18.27,30.81
+NSE:ABSLAMC,C,Aditya Birla Sun Life AMC Ltd,Finance- AMC,Finance,24105.9,-5.34,-4.47,15.27,15.72,17.56
+NSE:UTIAMC,C,UTI Asset Management Company Ltd,Finance- AMC,Finance,16516.4,-6.39,-2.84,9.59,3.34,-7.45
+NSE:MANGCHEFER,S,Mangalore Chemicals & Fertilizers Ltd,Fertilisers,Fertilizers,4095.29,-2.52,-2.32,31.25,5.91,40.36
+NSE:TRANSRAILL,C,Transrail Lighting Ltd,EPC,Infrastructure Developers & Operators,9964.48,-4.82,7.97,19.3,81.25,104.52
+NSE:ACMESOLAR,C,ACME Solar Holdings Ltd,Engineering- Turnkey Services,Infrastructure Developers & Operators,17220.8,-2.13,-0.72,10.48,65.02,9311.51
+NSE:QPOWER,C,Quality Power Electrical Equipments Ltd,Electric Equipment - General - Medium / Small,Capital Goods - Electrical Equipment,6072.39,-0.58,-0.69,64.8,187.72,11.02
+NSE:TBOTEK,C,TBO Tek Ltd,E-Commerce- Platform- Utility,E-Commerce/App based Aggregator,14195.68,-9.38,-5.24,0.49,22.18,3.37
+NSE:SUDARSCHEM,C,Sudarshan Chemical Industries Ltd,Dyes & Pigments,Chemicals,11754.89,4.73,5.75,35.99,76.57,-99.47
+NSE:VIMTALABS,S,Vimta Labs Ltd,Diagnostics,Healthcare,2965.18,1.29,-6.2,35.64,30.29,53.83
+NSE:DIXON,C,Dixon Technologies (India) Ltd,Consumer Electronics- EMS,Consumer Durables,100997.3,-1.2,-0.56,12.71,95.08,100.44
+NSE:DENTA,C,Denta Water & Infra Solutions Ltd,Construction - Civil / Turnkey - Medium / Small,Infrastructure Developers & Operators,1063.86,-5.89,24.15,42.08,35.95,41.06
+NSE:JGCHEM,C,JGChemicals Ltd,Chemicals- Inorganic- Others,Chemicals,1819.02,-5.15,-5.61,21.22,7.64,2.89
+NSE:DECCANCE,C,Deccan Cements Ltd,Cement,Cement,1415.32,-4.02,-2.62,33.93,-12.54,446.26
+NSE:SAURASHCEM,C,Saurashtra Cement Ltd,Cement,Cement,1248.71,-6.14,4.04,23.46,9.79,70.89
+NSE:NELCAST,C,Nelcast Ltd,"Castings, Forgings & Fastners","Castings, Forgings & Fastners",1279.0,-10.29,-9.03,6.31,10.58,57.04
+NSE:SIRCA,C,Sirca Paints India Ltd,Building Materials- Paints,Trading,2536.28,0.85,10.65,34.76,45.27,39.08
+NSE:EVEREADY,C,Eveready Industries India Ltd,Batteries,Dry cells,3064.13,-3.04,0.89,36.23,7.09,2.96
+NSE:OLECTRA,C,Olectra Greentech Ltd,Auto- LCVs/HCVs,Automobile,12658.49,-0.73,7.82,29.51,10.6,7.34
+NSE:ASKAUTOLTD,C,ASK Automotive Ltd,Auto Ancl- 2&3 Wheelers,Auto Ancillaries,9501.29,-5.83,-4.47,8.92,3.37,16.26
+NSE:MANAKCOAT,C,Manaksia Coated Metals & Industries Ltd,Aluminium Products,Steel,1442.16,-4.93,-9.53,35.32,28.91,370.13
+NSE:RALLIS,S,Rallis India Ltd,Agro Chemicals/Pesticides,Agro Chemicals,6773.35,-7.87,-8.39,21.35,22.22,97.92
+NSE:APOLLO,C,Apollo Micro Systems Ltd,Aerospace & Defence- Equipments,Aerospace & Defence,8764.9,11.75,47.83,39.21,46.47,109.73
+NSE:AFFLE,C,Affle 3i Ltd,Advertisement,IT - Software,26828.53,-2.09,-3.92,9.4,19.49,21.84
