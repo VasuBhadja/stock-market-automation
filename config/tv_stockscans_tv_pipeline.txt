@@ -1,1 +1,1 @@
-A, B, Big Bases, Current Trades, Exited Trades, FNO, Focused List, Funda Priority List, 
+B,Big Bases,Exited Trades, FNO,Focused List,Funda Priority List,Funda - Earnings Triggers,Promoter Buying,SOIC,SOIC - Knowledge Series

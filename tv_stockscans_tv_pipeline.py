@@ -162,23 +162,14 @@ import os
 def load_tv_stockscans_tv_watchlists():
     """
     Load watchlist names from config/tv_stockscans_tv_pipeline.txt
-    
-    This configuration file determines which watchlists will go through the complete
-    TradingView → StockScans → TradingView pipeline for industry-based enhancement.
 
     Returns:
         list: List of watchlist names to process through the complete pipeline
-        
-    Example:
-        If config file contains: "A,B,Current Trades"
-        Returns: ['A', 'B', 'Current Trades']
     """
     config_file = 'config/tv_stockscans_tv_pipeline.txt'
 
     if not os.path.exists(config_file):
-        print(f"❌ Error: {config_file} not found")
-        print("Please create this file with comma-separated watchlist names")
-        print("Example content: A,B,Current Trades")
+        print(f"❌ Config file not found: {config_file}")
         return []
 
     try:
@@ -186,26 +177,21 @@ def load_tv_stockscans_tv_watchlists():
             content = f.read().strip()
             
         if not content:
-            print(f"❌ Error: {config_file} is empty")
-            print("Please add comma-separated watchlist names")
-            print("Example: A,B,Current Trades")
+            print(f"❌ Config file is empty")
             return []
             
         # Split by comma and clean up whitespace
         watchlists = [name.strip() for name in content.split(',') if name.strip()]
         
         if not watchlists:
-            print(f"❌ Error: No valid watchlist names found in {config_file}")
+            print(f"❌ No valid watchlist names found")
             return []
             
-        print(f"✅ Loaded {len(watchlists)} watchlists from {config_file}")
-        for i, watchlist in enumerate(watchlists, 1):
-            print(f"   {i}. {watchlist}")
-            
+        print(f"📋 Found {len(watchlists)} watchlists: {', '.join(watchlists)}")
         return watchlists
         
-    except Exception as e:
-        print(f"❌ Error reading {config_file}: {e}")
+    except Exception:
+        print(f"❌ Error reading config file")
         return []
 
 def run_stockscans_import_pipeline(watchlists):
@@ -384,88 +370,89 @@ def run_stockscans_to_tv_pipeline(watchlists):
         print(f"❌ Error in StockScans to TradingView pipeline: {e}")
         return False
 
+def process_single_watchlist_complete_pipeline(watchlist_name):
+    """
+    Process a single watchlist through the complete TradingView → StockScans → TradingView pipeline
+    
+    Args:
+        watchlist_name (str): Name of watchlist to process
+        
+    Returns:
+        bool: True if successful, False otherwise
+    """
+    print(f"� Processing: {watchlist_name}")
+    
+    try:
+        # Stage 1: TradingView → StockScans
+        # Update import config for single watchlist
+        with open('config/import_watchlists_to_stock_scans_pipeline.txt', 'w', encoding='utf-8') as f:
+            f.write(watchlist_name)
+        
+        # Execute stockscans import pipeline
+        pipeline_namespace = {'__name__': '__main__', '__file__': 'stockscans_import_pipeline.py'}
+        with open('stockscans_import_pipeline.py', 'r', encoding='utf-8') as f:
+            exec(f.read(), pipeline_namespace)
+        
+        time.sleep(3)  # Brief pause
+        
+        # Stage 2: StockScans → TradingView 
+        # Update export config for single watchlist
+        with open('config/StockScans_to_TV_pipeline.txt', 'w', encoding='utf-8') as f:
+            f.write(watchlist_name)
+        
+        # Execute stockscans to TV pipeline
+        pipeline_namespace = {'__name__': '__main__', '__file__': 'stockscans_to_tv_pipeline.py'}
+        with open('stockscans_to_tv_pipeline.py', 'r', encoding='utf-8') as f:
+            exec(f.read(), pipeline_namespace)
+        
+        print(f"✅ {watchlist_name} completed")
+        return True
+        
+    except Exception:
+        # Suppress detailed error logging
+        print(f"❌ {watchlist_name} failed")
+        return False
+
 def main():
     """
-    Main pipeline orchestrator
-    
-    Coordinates the complete TradingView → StockScans → TradingView workflow
-    with comprehensive logging and error handling.
+    Main pipeline orchestrator - processes watchlists one by one
     """
-    print(f"{'='*100}")
-    print(f"🔄 TRADINGVIEW → STOCKSCANS → TRADINGVIEW COMPLETE PIPELINE")
-    print(f"{'='*100}")
-    print(f"⏰ Started at: {time.strftime('%Y-%m-%d %H:%M:%S')}")
-    print(f"📖 Purpose: Complete roundtrip workflow with StockScans industry enrichment")
-    
-    # Stage 0: Load configuration
-    print(f"\n{'='*80}")
-    print(f"📋 STAGE 0: CONFIGURATION LOADING")
-    print(f"{'='*80}")
+    print(f"� TRADINGVIEW → STOCKSCANS → TRADINGVIEW PIPELINE")
+    print(f"⏰ Started: {time.strftime('%H:%M:%S')}")
     
     watchlists = load_tv_stockscans_tv_watchlists()
     
     if not watchlists:
-        print(f"❌ Pipeline aborted: No valid watchlists found")
-        print(f"💡 Please check config/tv_stockscans_tv_pipeline.txt")
+        print(f"❌ No watchlists to process")
         return False
     
-    print(f"✅ Configuration loaded successfully")
-    print(f"📊 Total watchlists to process: {len(watchlists)}")
+    print(f"📊 Processing {len(watchlists)} watchlists individually")
     
-    # Add delay for user to review
-    print(f"\n⏱️  Starting pipeline in 3 seconds...")
-    time.sleep(3)
+    successful = 0
+    failed = 0
     
-    pipeline_success = True
-    
-    # Stage 1 & 2: TradingView → StockScans
-    stage1_success = run_stockscans_import_pipeline(watchlists)
-    if not stage1_success:
-        print(f"❌ Stage 1 & 2 failed - Pipeline aborted")
-        pipeline_success = False
-    else:
-        # Add delay between stages for data processing
-        print(f"\n⏱️  Waiting 5 seconds for data processing...")
-        time.sleep(5)
+    for i, watchlist in enumerate(watchlists, 1):
+        print(f"\n[{i}/{len(watchlists)}] {watchlist}")
         
-        # Stage 3 & 4: StockScans → TradingView  
-        stage2_success = run_stockscans_to_tv_pipeline(watchlists)
-        if not stage2_success:
-            print(f"❌ Stage 3 & 4 failed")
-            pipeline_success = False
+        if process_single_watchlist_complete_pipeline(watchlist):
+            successful += 1
+        else:
+            failed += 1
+        
+        # Brief pause between watchlists
+        if i < len(watchlists):
+            time.sleep(5)
     
     # Final summary
-    print(f"\n{'='*100}")
-    print(f"📊 PIPELINE EXECUTION SUMMARY")
-    print(f"{'='*100}")
-    print(f"⏰ Completed at: {time.strftime('%Y-%m-%d %H:%M:%S')}")
-    print(f"📋 Processed watchlists: {', '.join(watchlists)}")
+    print(f"\n{'='*60}")
+    print(f"🎉 PIPELINE COMPLETED")
+    print(f"✅ Successful: {successful}/{len(watchlists)}")
+    if failed > 0:
+        print(f"❌ Failed: {failed}")
+    print(f"⏰ Finished: {time.strftime('%H:%M:%S')}")
+    print(f"{'='*60}")
     
-    if pipeline_success:
-        print(f"✅ PIPELINE COMPLETED SUCCESSFULLY!")
-        print(f"🎯 Results:")
-        print(f"   - TradingView watchlists exported and enhanced with industry data")
-        print(f"   - StockScans enrichment applied (industry, sector, metrics)")
-        print(f"   - Industry-grouped data imported back to TradingView")
-        print(f"   - Enhanced watchlists available in TradingView with organized categories")
-        
-        print(f"\n📁 Output files created:")
-        for watchlist in watchlists:
-            print(f"   - ImportToTV/{watchlist}.txt (industry-grouped format)")
-            print(f"   - MapAndFilterStockScansExcel/{watchlist}.txt (backup copy)")
-        
-        print(f"\n🎉 Your TradingView watchlists are now enhanced with industry-based organization!")
-    else:
-        print(f"❌ PIPELINE FAILED")
-        print(f"💡 Please check the error messages above and retry")
-        print(f"🔧 Common issues:")
-        print(f"   - Invalid cookies (TradingView or StockScans)")
-        print(f"   - Network connectivity problems")
-        print(f"   - Missing or empty watchlists")
-        print(f"   - API rate limiting")
-    
-    print(f"{'='*100}")
-    return pipeline_success
+    return successful > 0
 
 if __name__ == "__main__":
     main()

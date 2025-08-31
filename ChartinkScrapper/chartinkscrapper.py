@@ -14,7 +14,7 @@ payload_top_gainers = {
                  WHERE( {cash} ( latest close > 20 
                  and latest close - 1 day ago close / 1 day ago close * 100 >= 5.01 
                  and market cap >= 500 
-                 and latest sma( latest volume * latest close , 50 ) >= 30000000 
+                 and latest sma( latest volume * latest close , 50 ) >= 50000000 
                  and latest max( 252 , latest close ) - latest close < 20 ) ) 
                  GROUP BY symbol ORDER BY 1 desc""",
     "use_live": "1",
@@ -30,7 +30,7 @@ payload_volume_scan = {
                  WHERE( {cash} ( latest volume > latest sma( latest volume , 50 ) * 3 
                  and latest close - 1 day ago close / 1 day ago close * 100 >= 5.01 
                  and market cap >= 500 
-                 and latest sma( latest volume * latest close , 50 ) >= 30000000 
+                 and latest sma( latest volume * latest close , 50 ) >= 50000000 
                  and latest close > 30 ) ) 
                  GROUP BY symbol ORDER BY 1 desc""",
     "use_live": "1",
@@ -51,7 +51,7 @@ payload_52_week_high = {
                  latest Volume / latest Sma( latest Volume , 252 ) as 'Current Vol Multiple of Yearly Avg' 
                  WHERE( {cash} ( latest max( 252 , latest close ) - latest close < 1 
                  and market cap > 500 
-                 and latest sma( latest volume * latest close , 50 ) >= 30000000 ) ) 
+                 and latest sma( latest volume * latest close , 50 ) >= 50000000 ) ) 
                  GROUP BY symbol ORDER BY 8 desc""",
     "use_live": "1",
     "limit": "1000",

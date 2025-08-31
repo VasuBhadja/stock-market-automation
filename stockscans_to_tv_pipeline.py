@@ -724,8 +724,8 @@ def main():
     print(f"✅ StockScans export completed: {export_results['success']}/{export_results['total']} watchlists")
     
     # Add delay for file system
-    print(f"\n⏳ Waiting 5 seconds for CSV files to be written...")
-    time.sleep(5)
+    print(f"\n⏳ Waiting 1 seconds for CSV files to be written...")
+    time.sleep(1)
     
     # Step 3: Process CSV files
     successful_csv, failed_csv = process_csv_files(watchlist_names)
@@ -737,8 +737,8 @@ def main():
     print(f"✅ StockScans CSV processing completed successfully")
     
     # Add delay before TradingView import
-    print(f"\n⏳ Waiting 5 seconds before importing to TradingView...")
-    time.sleep(5)
+    print(f"\n⏳ Waiting 1 seconds before importing to TradingView...")
+    time.sleep(1)
     
     # Step 4: Import to TradingView
     import_success = import_to_tradingview(watchlist_names)

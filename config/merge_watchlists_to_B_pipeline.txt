@@ -1,1 +1,0 @@
-Action to be taken,Chartink_Stocks at 52 week high,Chartink_Volume Scan,Current Trades
