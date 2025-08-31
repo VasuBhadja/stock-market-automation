@@ -26,7 +26,7 @@ Input: Watchlist names from config file (A, B)
 
 For Watchlist "A":
 - Searches for: Watchlist.A0.csv, Watchlist.A1.csv, Watchlist.A2.csv, etc.
-- Reads CSV columns: companyId, Industry (flexible column detection)
+- Reads CSV columns: companyId, Industry 
 - Sample CSV data:
   companyId          | Industry
   NSE:DIXON         | Consumer Electronics- EMS

@@ -93,8 +93,8 @@ def main():
     print(f"{'='*60}")
     
     try:
-        # Set up arguments for StockScans import script (with --delete-watchlist flag)
-        sys.argv = ['import_to_stock_scans.py'] + watchlists + ['--delete-watchlist']
+        # Set up arguments for StockScans import script (no flags needed - deletion is automatic)
+        sys.argv = ['import_to_stock_scans.py'] + watchlists
         
         # Execute StockScans import script with its own namespace
         stockscans_namespace = {
@@ -120,7 +120,7 @@ def main():
     print(f"✅ Exported watchlists from TradingView:")
     for watchlist in watchlists:
         print(f"   - {watchlist}")
-    print(f"✅ Imported watchlists to StockScans (with delete-watchlist enabled)")
+    print(f"✅ Imported watchlists to StockScans (automatic deletion enabled)")
     print(f"⏱️  Total Duration: {duration:.1f} seconds")
     print(f"{'='*80}")
 
