@@ -49,7 +49,7 @@ payload_52_week_high = {
                  Sector as 'Sector', 
                  latest Close - 1 week ago Close / 1 week ago Close * 100 as 'Weekly Return', 
                  latest Volume / latest Sma( latest Volume , 252 ) as 'Current Vol Multiple of Yearly Avg' 
-                 WHERE( {cash} ( latest max( 252 , latest close ) - latest close < 1 
+                 WHERE( {cash} ( latest max( 252 , latest close ) - latest close < 3 
                  and market cap > 500 
                  and latest sma( latest volume * latest close , 50 ) >= 50000000 ) ) 
                  GROUP BY symbol ORDER BY 8 desc""",

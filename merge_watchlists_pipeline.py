@@ -126,29 +126,6 @@ Pipeline imports ALL merged watchlists back to TradingView:
 - Technical.txt → TradingView watchlist "Technical"
 - Portfolio.txt → TradingView watchlist "Portfolio"
 
-PRACTICAL USE CASES:
-====================
-
-1. **Strategy Consolidation**: 
-   - Merge multiple scanning results into actionable watchlists
-   - Example: Technical:[RSI Oversold,MACD Bullish,Volume Breakout]
-
-2. **Portfolio Organization**:
-   - Combine related stocks into themed watchlists
-   - Example: Growth:[High Growth,Tech Leaders,Emerging Sectors]
-
-3. **Sector Analysis**:
-   - Merge sector-specific watchlists for comprehensive analysis
-   - Example: Banking:[PSU Banks,Private Banks,NBFC]
-
-4. **Time-based Consolidation**:
-   - Combine daily/weekly scan results
-   - Example: Weekly_Picks:[Monday Scan,Wednesday Scan,Friday Scan]
-
-5. **Risk Management**:
-   - Merge watchlists based on risk profiles
-   - Example: Conservative:[Blue Chip,Dividend Aristocrats,Low Beta]
-
 FILE STRUCTURE & DATA FLOW:
 ===========================
 
@@ -169,37 +146,6 @@ Output Results:
 - Updated TradingView watchlists with merged content
 - Backup files in CombineFiles/ directory
 - Audit trail of all operations
-
-ERROR HANDLING & VALIDATION:
-============================
-
-✅ **Configuration Validation**: Checks file format and mapping syntax
-✅ **Source Validation**: Verifies all source watchlists exist in TradingView
-✅ **Export Validation**: Confirms successful export of source watchlists
-✅ **Merge Validation**: Validates successful merging operations
-✅ **Import Validation**: Confirms successful import to TradingView
-✅ **Partial Success Handling**: Continues with successful operations if some fail
-✅ **Comprehensive Logging**: Detailed progress and error reporting
-
-INTEGRATION BENEFITS:
-====================
-
-✅ **Automation**: Eliminates manual merging of multiple watchlists
-✅ **Consistency**: Ensures standardized merge operations across strategies
-✅ **Scalability**: Handles any number of merge operations efficiently
-✅ **Flexibility**: Easy reconfiguration without code changes
-✅ **Reliability**: Robust error handling and validation
-✅ **Audit Trail**: Complete logging of all operations for troubleshooting
-✅ **Time Savings**: Automates complex multi-step merge workflows
-
-PERFORMANCE CHARACTERISTICS:
-============================
-
-- **Batch Export**: Exports all required source watchlists in one operation
-- **Efficient Merging**: Optimized duplicate removal and symbol preservation
-- **Batch Import**: Imports all merged watchlists efficiently
-- **Memory Optimized**: Processes files incrementally for large watchlists
-- **Error Recovery**: Continues processing other operations if one fails
 
 """
 
@@ -414,7 +360,7 @@ def main():
     try:
         # Set up arguments for import script (import all target watchlists)
         original_argv = sys.argv.copy()
-        sys.argv = ['import_to_tv.py', '--clear-watchlist'] + target_watchlists
+        sys.argv = ['import_to_tv.py'] + target_watchlists
         
         # Execute import script with its own namespace
         import_namespace = {
