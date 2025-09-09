@@ -1,3 +1,6 @@
-B:[Chartink_Volume Scan,Chartink_Stocks at 52 week high,Chartink_Top gainers %]
+B:[Chartink_Volume Scan,Chartink_Stocks at 52 week high,Chartink_Top gainers %,Chartmaze]
 Funda Priority List:[Funda - Earnings Triggers, Promoter Buying]
+B:[A,Focused List]
+Focused List:[A]
+
 

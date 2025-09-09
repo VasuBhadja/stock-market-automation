@@ -1,7 +1,7 @@
 [
     {
         "domain": ".tradingview.com",
-        "expirationDate": 1755978351,
+        "expirationDate": 1757267582,
         "hostOnly": false,
         "httpOnly": false,
         "name": "_sp_ses.cf1a",
@@ -27,7 +27,7 @@
     },
     {
         "domain": ".tradingview.com",
-        "expirationDate": 1790536551.263022,
+        "expirationDate": 1791825782.760507,
         "hostOnly": false,
         "httpOnly": false,
         "name": "_sp_id.cf1a",
@@ -36,11 +36,11 @@
         "secure": true,
         "session": false,
         "storeId": null,
-        "value": "71ff3d01-c6c6-4af1-b137-7443c9a6d3a4.1755717360.55.1755976551.1755966563.9a7a3cb0-6b85-4468-bfc2-5014300f5221.0c356fdf-b6c3-4838-8289-880b8d3668a3.a7dd58ea-b12b-4944-b714-b9d157596dea.1755973850491.5"
+        "value": "71ff3d01-c6c6-4af1-b137-7443c9a6d3a4.1755717360.119.1757265783.1757237484.756605df-bf24-43f2-a17a-e45211afe988.3792a946-8a6d-4e33-bbab-3576726170fc.84b9296b-9f1b-4aca-97b1-b5f036a68dfd.1757264902758.4"
     },
     {
         "domain": ".tradingview.com",
-        "expirationDate": 1763989182.033002,
+        "expirationDate": 1765198689.038281,
         "hostOnly": false,
         "httpOnly": true,
         "name": "sessionid",
@@ -53,7 +53,7 @@
     },
     {
         "domain": ".tradingview.com",
-        "expirationDate": 1763989182.033123,
+        "expirationDate": 1765198689.038445,
         "hostOnly": false,
         "httpOnly": true,
         "name": "sessionid_sign",
