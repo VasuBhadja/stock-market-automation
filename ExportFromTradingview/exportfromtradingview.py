@@ -34,7 +34,7 @@ except ImportError:
 cookies = get_cookies('tradingview')
 
 # API endpoint
-url = "https://www.tradingview.com/api/v1/symbols_list/custom/"
+url = "https://www.tradingview.com/api/v1/symbols_list/all/"
 
 # Headers to mimic browser
 headers = {
