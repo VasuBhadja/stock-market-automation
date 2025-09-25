@@ -25,10 +25,6 @@ def main():
     except Exception as e:
         print(f"❌ Error in Chartink scrapper: {e}")
         return
-
-    # Wait 5 seconds between steps
-    print(f"\n⏳ Waiting 5 seconds before TradingView import...")
-    time.sleep(5)
     
     # Step 2: Run TradingView Import
     print(f"\n{'='*60}")

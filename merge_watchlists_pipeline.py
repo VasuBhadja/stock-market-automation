@@ -316,10 +316,6 @@ def main():
         print("💡 Please check your TradingView cookies and internet connection")
         return
     
-    # Wait for file system sync
-    print(f"\n⏳ Waiting 5 seconds for file system sync...")
-    time.sleep(5)
-    
     # Step 3: Execute dynamic merge operations
     print(f"\n{'='*80}")
     print(f"🚀 STEP 3: Executing Dynamic Merge Operations")
@@ -346,10 +342,6 @@ def main():
         print(f"❌ Error in merge operations: {e}")
         print("💡 Please check the merge configuration and source files")
         return
-    
-    # Wait for file system sync
-    print(f"\n⏳ Waiting 5 seconds before importing...")
-    time.sleep(5)
     
     # Step 4: Import all merged watchlists to TradingView
     print(f"\n{'='*80}")

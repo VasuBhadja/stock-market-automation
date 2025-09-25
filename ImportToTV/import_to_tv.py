@@ -27,9 +27,6 @@ except ImportError:
 # Load cookies from config
 cookies = get_cookies('tradingview')
 
-# API endpoint - will be dynamically set based on watchlist name/ID
-url = "https://www.tradingview.com/api/v1/symbols_list/custom/{}/append/"
-
 # Headers to mimic browser request based on your provided details
 headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36',

@@ -42,20 +42,16 @@ Purpose: Process StockScans CSV files and group companies by industry for Tradin
 Input: CSV files from Stage 1 containing enriched company data
 
 Process:
-- Searches for all numbered CSV variations for each watchlist (A0.csv, A1.csv, etc.)
-- Reads and merges data from multiple CSV files per watchlist
-- Extracts 'companyId' and 'Industry' columns
-- Sanitizes industry names (removes commas that break TradingView format)
-- Groups companies by industry and counts them
+- Calls the external process_csv.py script with watchlist names as arguments
+- The script searches for all numbered CSV variations for each watchlist (A0.csv, A1.csv, etc.)
+- Reads and merges data from multiple CSV files per watchlist  
+- Extracts 'companyId', 'Industry', and 'Sector' columns
+- Groups companies by sector and industry combinations and counts them
 - Removes duplicates across files
-- Sorts industries by company count (descending for better organization)
-
-Industry Sanitization Examples:
-- "Castings, Forgings & Fastners" → "CASTINGS FORGINGS & FASTNERS"
-- "Banking, Financial Services" → "BANKING FINANCIAL SERVICES"
+- Sorts sector:industry groups by company count (descending for better organization)
 
 Formatting Logic:
-- Creates TradingView-compatible format: ###INDUSTRY_NAME(count),NSE:SYMBOL1,NSE:SYMBOL2,...
+- Creates TradingView-compatible format: ###SECTOR_NAME:INDUSTRY_NAME(count),NSE:SYMBOL1,NSE:SYMBOL2,...
 - Combines all industry sections with commas
 
 Output: Dual location file creation
@@ -90,13 +86,11 @@ BENEFITS & USE CASES:
 import time
 import sys
 import os
+import subprocess
 import requests
 import json
 import csv
-import pandas as pd
-import glob
 from datetime import datetime
-from collections import defaultdict
 
 # Add the current directory and parent directory to the path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -383,216 +377,17 @@ def export_watchlists_from_stockscans(watchlist_names):
         "failed_watchlists": failed_exports
     }
 
-def sanitize_industry_name(industry_name):
-    """
-    Sanitize industry names for TradingView compatibility
-    
-    Args:
-        industry_name (str): Raw industry name from CSV
-    
-    Returns:
-        str: Sanitized industry name safe for TradingView format
-    """
-    if not industry_name:
-        return industry_name
-    
-    # Remove commas and replace with spaces
-    sanitized = industry_name.replace(',', ' ')
-    
-    # Remove multiple consecutive spaces and clean up
-    sanitized = ' '.join(sanitized.split())
-    
-    # Convert to uppercase for consistency
-    sanitized = sanitized.upper()
-    
-    return sanitized
 
-def find_csv_files_for_watchlist(watchlist_name):
-    """
-    Find all CSV files for a given watchlist name
-    
-    Args:
-        watchlist_name (str): Base watchlist name (e.g., 'B', 'A')
-    
-    Returns:
-        list: List of CSV file paths found
-    """
-    # Get the project root directory
-    project_root = os.path.dirname(os.path.abspath(__file__))
-    csv_directory = os.path.join(project_root, 'StockScansDownloadedFiles')
-    
-    print(f"🔍 Searching for CSV files in: {csv_directory}")
-    
-    # Pattern: Watchlist.{watchlist_name}{number}.csv
-    pattern = os.path.join(csv_directory, f"Watchlist.{watchlist_name}*.csv")
-    csv_files = glob.glob(pattern)
-    
-    # Sort files to ensure consistent processing order
-    csv_files.sort()
-    
-    if not csv_files:
-        print(f"⚠️  No CSV files found for watchlist '{watchlist_name}' in {csv_directory}")
-        print(f"   Expected pattern: Watchlist.{watchlist_name}*.csv")
-        return []
-    
-    print(f"✅ Found {len(csv_files)} CSV files for watchlist '{watchlist_name}':")
-    for file_path in csv_files:
-        print(f"   - {os.path.basename(file_path)}")
-    
-    return csv_files
 
-def process_csv_files_for_watchlist(watchlist_name):
-    """
-    Process CSV files for a single watchlist and create TradingView format
-    
-    Args:
-        watchlist_name (str): Name of the watchlist to process
-    
-    Returns:
-        str: Formatted content for TradingView, or empty string on failure
-    """
-    print(f"\n============================================================")
-    print(f"🚀 PROCESSING WATCHLIST: {watchlist_name}")
-    print(f"============================================================")
-    
-    # Step 1: Find CSV files
-    csv_files = find_csv_files_for_watchlist(watchlist_name)
-    
-    if not csv_files:
-        print(f"❌ No CSV files found for watchlist '{watchlist_name}'")
-        return ""
-    
-    # Step 2: Process CSV files
-    print(f"\n📊 Processing CSV files for watchlist '{watchlist_name}'...")
-    
-    # Dictionary to store industry -> companies mapping
-    industry_companies = defaultdict(set)  # Use set to avoid duplicates
-    total_companies = 0
-    
-    for csv_file in csv_files:
-        try:
-            print(f"📄 Reading: {os.path.basename(csv_file)}")
-            
-            # Read CSV file
-            df = pd.read_csv(csv_file)
-            
-            # Check if required columns exist
-            if 'companyId' not in df.columns or 'Industry' not in df.columns:
-                print(f"⚠️  Missing required columns in {os.path.basename(csv_file)}")
-                print(f"   Required: companyId, Industry")
-                print(f"   Available: {list(df.columns)}")
-                continue
-            
-            # Extract relevant columns and remove NaN values
-            relevant_data = df[['companyId', 'Industry']].dropna()
-            
-            print(f"   📈 Found {len(relevant_data)} valid company-industry pairs")
-            
-            # Group companies by industry
-            for _, row in relevant_data.iterrows():
-                company_id = str(row["companyId"]).strip()
-                raw_industry = str(row["Industry"]).strip()
-                
-                # Sanitize industry name to prevent TradingView import issues
-                industry = sanitize_industry_name(raw_industry)
-                
-                if company_id and industry and industry != 'NAN':
-                    industry_companies[industry].add(company_id)
-                    total_companies += 1
-            
-        except Exception as e:
-            print(f"❌ Error processing {os.path.basename(csv_file)}: {e}")
-            continue
-    
-    # Convert sets to sorted lists
-    industry_companies_final = {}
-    for industry, companies in industry_companies.items():
-        industry_companies_final[industry] = sorted(list(companies))
-    
-    print(f"\n✅ Processing completed:")
-    print(f"   📊 Total unique companies: {sum(len(companies) for companies in industry_companies_final.values())}")
-    print(f"   🏭 Total industries: {len(industry_companies_final)}")
-    
-    # Step 3: Format output
-    print(f"\n🎨 Formatting output for TradingView...")
-    
-    if not industry_companies_final:
-        print("⚠️  No data to format")
-        return ""
-    
-    # Sort industries by number of companies (descending)
-    sorted_industries = sorted(
-        industry_companies_final.items(), 
-        key=lambda x: len(x[1]), 
-        reverse=True
-    )
-    
-    formatted_sections = []
-    
-    for industry, companies in sorted_industries:
-        # Format: ###INDUSTRY(count),SYMBOL1,SYMBOL2,...
-        company_count = len(companies)
-        
-        # Create the section
-        section = f"###{industry}({company_count})," + ",".join(companies)
-        formatted_sections.append(section)
-        
-        print(f"   🏭 {industry}: {company_count} companies")
-    
-    # Join all sections with commas
-    final_output = ",".join(formatted_sections)
-    
-    print(f"\n✅ Formatting completed - Total characters: {len(final_output)}")
-    return final_output
 
-def save_output_files(content, watchlist_name):
-    """
-    Save the formatted content to both required locations
-    
-    Args:
-        content (str): Formatted content to save
-        watchlist_name (str): Name of the watchlist
-    
-    Returns:
-        bool: True if successful, False otherwise
-    """
-    print(f"\n💾 Saving output files for watchlist '{watchlist_name}'...")
-    
-    if not content:
-        print("❌ No content to save")
-        return False
-    
-    # Get project root directory
-    project_root = os.path.dirname(os.path.abspath(__file__))
-    
-    # Define output paths
-    primary_path = os.path.join(project_root, 'MapAndFilterStockScansExcel', f"{watchlist_name}.txt")
-    copy_path = os.path.join(project_root, 'ImportToTV', f"{watchlist_name}.txt")
-    
-    try:
-        # Ensure directories exist
-        os.makedirs(os.path.dirname(primary_path), exist_ok=True)
-        os.makedirs(os.path.dirname(copy_path), exist_ok=True)
-        
-        # Save primary file
-        with open(primary_path, 'w', encoding='utf-8') as f:
-            f.write(content)
-        print(f"✅ Primary file saved: {primary_path}")
-        
-        # Save copy file
-        with open(copy_path, 'w', encoding='utf-8') as f:
-            f.write(content)
-        print(f"✅ Copy file saved: {copy_path}")
-        
-        return True
-        
-    except Exception as e:
-        print(f"❌ Error saving files: {e}")
-        return False
+
+
+
+
 
 def process_csv_files(watchlist_names):
     """
-    Process CSV files for all watchlists
+    Process CSV files for all watchlists using the external process_csv.py script
     
     Args:
         watchlist_names (list): List of watchlist names to process
@@ -603,32 +398,52 @@ def process_csv_files(watchlist_names):
     print(f"\n======================================================================")
     print(f"🚀 STEP 2: Processing StockScans CSV Files")
     print(f"======================================================================")
-    print(f"📄 Converting CSV data to TradingView format...")
+    print(f"📄 Converting CSV data to TradingView format using process_csv.py...")
     print(f"📁 Input: StockScansDownloadedFiles/Watchlist.{{name}}{{number}}.csv")
     print(f"📁 Output: MapAndFilterStockScansExcel/{{name}}.txt + ImportToTV/{{name}}.txt")
     
-    successful_count = 0
-    failed_count = 0
-    
-    for watchlist_name in watchlist_names:
-        # Process CSV files and format for TradingView
-        formatted_content = process_csv_files_for_watchlist(watchlist_name)
+    try:
+        # Get project root directory
+        project_root = os.path.dirname(os.path.abspath(__file__))
+        process_csv_path = os.path.join(project_root, 'MapAndFilterStockScansExcel', 'process_csv.py')
         
-        if formatted_content:
-            # Save files
-            success = save_output_files(formatted_content, watchlist_name)
-            
-            if success:
-                successful_count += 1
-                print(f"✅ Successfully processed watchlist '{watchlist_name}'")
-            else:
-                failed_count += 1
-                print(f"❌ Failed to save files for watchlist '{watchlist_name}'")
+        # Prepare command arguments: python process_csv.py watchlist1 watchlist2 ...
+        cmd = [sys.executable, process_csv_path] + watchlist_names
+        
+        print(f"🔄 Executing: {' '.join(cmd)}")
+        
+        # Set environment to handle UTF-8 encoding
+        csv_env = os.environ.copy()
+        csv_env['PYTHONIOENCODING'] = 'utf-8'
+        
+        # Execute the process_csv.py script
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='replace',  # Handle encoding errors gracefully
+            cwd=project_root,
+            env=csv_env
+        )
+        
+        # Print the output from the process_csv.py script
+        if result.stdout:
+            print(result.stdout)
+        
+        if result.stderr:
+            print(f"Process CSV script warnings/errors: {result.stderr}")
+        
+        if result.returncode == 0:
+            print(f"✅ CSV processing completed successfully")
+            return len(watchlist_names), 0  # All successful
         else:
-            failed_count += 1
-            print(f"❌ Failed to process CSV data for watchlist '{watchlist_name}'")
-    
-    return successful_count, failed_count
+            print(f"❌ CSV processing failed with return code: {result.returncode}")
+            return 0, len(watchlist_names)  # All failed
+            
+    except Exception as e:
+        print(f"❌ Error in CSV processing: {e}")
+        return 0, len(watchlist_names)  # All failed
 
 def import_to_tradingview(watchlist_names):
     """
@@ -648,9 +463,6 @@ def import_to_tradingview(watchlist_names):
     print(f"📈 Importing formatted symbols to TradingView watchlists...")
     
     try:
-        import subprocess
-        import sys
-        
         # Get project root directory
         project_root = os.path.dirname(os.path.abspath(__file__))
         import_script_path = os.path.join(project_root, 'ImportToTV', 'import_to_tv.py')
@@ -723,10 +535,6 @@ def main():
     
     print(f"✅ StockScans export completed: {export_results['success']}/{export_results['total']} watchlists")
     
-    # Add delay for file system
-    print(f"\n⏳ Waiting 1 seconds for CSV files to be written...")
-    time.sleep(1)
-    
     # Step 3: Process CSV files
     successful_csv, failed_csv = process_csv_files(watchlist_names)
     
@@ -735,10 +543,6 @@ def main():
         return False
     
     print(f"✅ StockScans CSV processing completed successfully")
-    
-    # Add delay before TradingView import
-    print(f"\n⏳ Waiting 1 seconds before importing to TradingView...")
-    time.sleep(1)
     
     # Step 4: Import to TradingView
     import_success = import_to_tradingview(watchlist_names)

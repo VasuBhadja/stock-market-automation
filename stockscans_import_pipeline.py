@@ -108,9 +108,6 @@ def main():
         else:
             failed += 1
         
-        # Brief pause between watchlists
-        if i < len(watchlists):
-            time.sleep(1)
     
     # Final Summary
     duration = time.time() - start_time
