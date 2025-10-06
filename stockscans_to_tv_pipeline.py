@@ -424,7 +424,8 @@ def process_csv_files(watchlist_names):
             encoding='utf-8',
             errors='replace',  # Handle encoding errors gracefully
             cwd=project_root,
-            env=csv_env
+            env=csv_env,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0  # Prevent new window on Windows
         )
         
         # Print the output from the process_csv.py script

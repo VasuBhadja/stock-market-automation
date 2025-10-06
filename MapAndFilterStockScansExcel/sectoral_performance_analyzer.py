@@ -205,24 +205,75 @@ def analyze_sectoral_performance(watchlist_name, full_universe_df):
         'watchlist_company_count': 0
     })
     
+    # Group by sector only and calculate performance metrics
+    sector_performance = defaultdict(lambda: {
+        'companies': [],
+        'company_count': 0,
+        'returns_1d': [],
+        'returns_1w': [],
+        'returns_1m': [],
+        'returns_3m': [],
+        'avg_returns_1d': 0,
+        'avg_returns_1w': 0,
+        'avg_returns_1m': 0,
+        'avg_returns_3m': 0,
+        'watchlist_companies': [],
+        'watchlist_company_count': 0
+    })
+    
     # Process each watchlist company to find its sector:industry peers
     for _, company in watchlist_companies.iterrows():
         sector = str(company['Sector']).strip().upper()
         industry = str(company['Industry']).strip().upper()
         sector_industry_key = f"{sector}:{industry}"
+        sector_key = sector
         
-        if sector == 'NAN' or industry == 'NAN':
+        if sector == 'NAN':
             continue
         
         # Find all companies in the same sector:industry
-        peer_companies = full_universe_df[
+        peer_companies_si = full_universe_df[
             (full_universe_df['Sector'].str.strip().str.upper() == sector) &
             (full_universe_df['Industry'].str.strip().str.upper() == industry)
         ].copy()
         
-        # Store peer company data
-        for _, peer in peer_companies.iterrows():
-            if peer['companyId'] not in [c['symbol'] for c in sector_industry_performance[sector_industry_key]['companies']]:
+        # Find all companies in the same sector only
+        peer_companies_s = full_universe_df[
+            full_universe_df['Sector'].str.strip().str.upper() == sector
+        ].copy()
+        
+        # Process sector:industry data
+        if industry != 'NAN':
+            for _, peer in peer_companies_si.iterrows():
+                if peer['companyId'] not in [c['symbol'] for c in sector_industry_performance[sector_industry_key]['companies']]:
+                    company_data = {
+                        'symbol': peer['companyId'],
+                        'name': peer.get('Name', ''),
+                        'returns_1d': peer['Returns 1D'] if pd.notna(peer['Returns 1D']) else 0,
+                        'returns_1w': peer['Returns 1W'] if pd.notna(peer['Returns 1W']) else 0,
+                        'returns_1m': peer['Returns 1M'] if pd.notna(peer['Returns 1M']) else 0,
+                        'returns_3m': peer['Returns 3M'] if pd.notna(peer['Returns 3M']) else 0,
+                    }
+                    
+                    sector_industry_performance[sector_industry_key]['companies'].append(company_data)
+                    
+                    # Add to returns lists for averaging
+                    if pd.notna(peer['Returns 1D']):
+                        sector_industry_performance[sector_industry_key]['returns_1d'].append(peer['Returns 1D'])
+                    if pd.notna(peer['Returns 1W']):
+                        sector_industry_performance[sector_industry_key]['returns_1w'].append(peer['Returns 1W'])
+                    if pd.notna(peer['Returns 1M']):
+                        sector_industry_performance[sector_industry_key]['returns_1m'].append(peer['Returns 1M'])
+                    if pd.notna(peer['Returns 3M']):
+                        sector_industry_performance[sector_industry_key]['returns_3m'].append(peer['Returns 3M'])
+            
+            # Mark watchlist companies for sector:industry
+            if company['companyId'] in [c['symbol'] for c in sector_industry_performance[sector_industry_key]['companies']]:
+                sector_industry_performance[sector_industry_key]['watchlist_companies'].append(company['companyId'])
+        
+        # Process sector-only data
+        for _, peer in peer_companies_s.iterrows():
+            if peer['companyId'] not in [c['symbol'] for c in sector_performance[sector_key]['companies']]:
                 company_data = {
                     'symbol': peer['companyId'],
                     'name': peer.get('Name', ''),
@@ -232,21 +283,21 @@ def analyze_sectoral_performance(watchlist_name, full_universe_df):
                     'returns_3m': peer['Returns 3M'] if pd.notna(peer['Returns 3M']) else 0,
                 }
                 
-                sector_industry_performance[sector_industry_key]['companies'].append(company_data)
+                sector_performance[sector_key]['companies'].append(company_data)
                 
                 # Add to returns lists for averaging
                 if pd.notna(peer['Returns 1D']):
-                    sector_industry_performance[sector_industry_key]['returns_1d'].append(peer['Returns 1D'])
+                    sector_performance[sector_key]['returns_1d'].append(peer['Returns 1D'])
                 if pd.notna(peer['Returns 1W']):
-                    sector_industry_performance[sector_industry_key]['returns_1w'].append(peer['Returns 1W'])
+                    sector_performance[sector_key]['returns_1w'].append(peer['Returns 1W'])
                 if pd.notna(peer['Returns 1M']):
-                    sector_industry_performance[sector_industry_key]['returns_1m'].append(peer['Returns 1M'])
+                    sector_performance[sector_key]['returns_1m'].append(peer['Returns 1M'])
                 if pd.notna(peer['Returns 3M']):
-                    sector_industry_performance[sector_industry_key]['returns_3m'].append(peer['Returns 3M'])
+                    sector_performance[sector_key]['returns_3m'].append(peer['Returns 3M'])
         
-        # Mark watchlist companies
-        if company['companyId'] in [c['symbol'] for c in sector_industry_performance[sector_industry_key]['companies']]:
-            sector_industry_performance[sector_industry_key]['watchlist_companies'].append(company['companyId'])
+        # Mark watchlist companies for sector only
+        if company['companyId'] in [c['symbol'] for c in sector_performance[sector_key]['companies']]:
+            sector_performance[sector_key]['watchlist_companies'].append(company['companyId'])
     
     # Calculate averages for each sector:industry group
     for sector_industry_key, data in sector_industry_performance.items():
@@ -259,11 +310,23 @@ def analyze_sectoral_performance(watchlist_name, full_universe_df):
         data['avg_returns_1m'] = np.mean(data['returns_1m']) if data['returns_1m'] else 0
         data['avg_returns_3m'] = np.mean(data['returns_3m']) if data['returns_3m'] else 0
     
-    print_success(f"Analyzed {len(sector_industry_performance)} sector:industry groups")
+    # Calculate averages for each sector group
+    for sector_key, data in sector_performance.items():
+        data['company_count'] = len(data['companies'])
+        data['watchlist_company_count'] = len(data['watchlist_companies'])
+        
+        # Calculate average returns
+        data['avg_returns_1d'] = np.mean(data['returns_1d']) if data['returns_1d'] else 0
+        data['avg_returns_1w'] = np.mean(data['returns_1w']) if data['returns_1w'] else 0
+        data['avg_returns_1m'] = np.mean(data['returns_1m']) if data['returns_1m'] else 0
+        data['avg_returns_3m'] = np.mean(data['returns_3m']) if data['returns_3m'] else 0
+    
+    print_success(f"Analyzed {len(sector_industry_performance)} sector:industry groups and {len(sector_performance)} sector groups")
     
     return {
         'watchlist_name': watchlist_name,
         'sectors': dict(sector_industry_performance),
+        'sectors_only': dict(sector_performance),
         'analysis_date': datetime.now().isoformat(),
         'total_watchlist_companies': len(watchlist_companies),
         'total_symbols_requested': len(symbols)
@@ -303,10 +366,10 @@ def save_html_report(performance_data, output_dir):
     watchlist_name = performance_data['watchlist_name']
     html_path = os.path.join(output_dir, f"{watchlist_name}_sectoral_performance.html")
     
-    # Prepare data for HTML
-    sectors_data = []
+    # Prepare data for HTML - Sector:Industry view
+    sectors_industry_data = []
     for sector_industry, data in performance_data['sectors'].items():
-        sectors_data.append({
+        sectors_industry_data.append({
             'sector_industry': sector_industry,
             'company_count': data['company_count'],
             'watchlist_count': data['watchlist_company_count'],
@@ -317,8 +380,23 @@ def save_html_report(performance_data, output_dir):
             'watchlist_symbols': data['watchlist_companies']
         })
     
-    # Sort by 1M performance
-    sectors_data.sort(key=lambda x: x['returns_1m'], reverse=True)
+    # Prepare data for HTML - Sector only view
+    sectors_only_data = []
+    for sector, data in performance_data['sectors_only'].items():
+        sectors_only_data.append({
+            'sector_industry': sector,
+            'company_count': data['company_count'],
+            'watchlist_count': data['watchlist_company_count'],
+            'returns_1d': data['avg_returns_1d'],
+            'returns_1w': data['avg_returns_1w'],
+            'returns_1m': data['avg_returns_1m'],
+            'returns_3m': data['avg_returns_3m'],
+            'watchlist_symbols': data['watchlist_companies']
+        })
+    
+    # Sort both by 1M performance
+    sectors_industry_data.sort(key=lambda x: x['returns_1m'], reverse=True)
+    sectors_only_data.sort(key=lambda x: x['returns_1m'], reverse=True)
     
     # Generate HTML
     html_content = f"""
@@ -354,12 +432,21 @@ def save_html_report(performance_data, output_dir):
             .perf-poor {{ background: #e74c3c; }}
             .sort-info {{ background: #d5dbdb; padding: 15px; border-radius: 8px; margin-bottom: 20px; }}
             .sort-info h4 {{ margin-top: 0; color: #2c3e50; }}
+            .view-toggle {{ background: #3498db; color: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; text-align: center; }}
+            .toggle-btn {{ background: #2c3e50; color: white; border: none; padding: 10px 20px; margin: 0 10px; border-radius: 5px; cursor: pointer; font-size: 14px; }}
+            .toggle-btn.active {{ background: #27ae60; }}
+            .toggle-btn:hover {{ background: #34495e; }}
+            .toggle-btn.active:hover {{ background: #2ecc71; }}
+            .view-content {{ display: none; }}
+            .view-content.active {{ display: block; }}
         </style>
         <script>
             let currentSort = {{ column: 5, direction: 'desc' }}; // Default sort by 1M returns descending
+            let currentView = 'sector-industry'; // Default view
             
             function sortTable(columnIndex) {{
-                const table = document.getElementById('performanceTable');
+                const activeView = document.querySelector('.view-content.active');
+                const table = activeView.querySelector('table');
                 const tbody = table.querySelector('tbody');
                 const rows = Array.from(tbody.querySelectorAll('tr'));
                 
@@ -434,12 +521,40 @@ def save_html_report(performance_data, output_dir):
                 sortInfo.innerHTML = `<strong>Current Sort:</strong> ${{columnNames[columnIndex]}} - ${{directionText}}`;
             }}
             
-            // Initialize default sort on page load
-            window.onload = function() {{
-                updateSortInfo(5, 'desc');
+            function switchView(viewName) {{
+                // Hide all view contents
+                document.querySelectorAll('.view-content').forEach(content => {{
+                    content.classList.remove('active');
+                }});
                 
-                // Add sortable class to appropriate headers
-                const headers = document.querySelectorAll('#performanceTable th');
+                // Show selected view
+                document.getElementById(viewName + '-view').classList.add('active');
+                
+                // Update toggle buttons
+                document.querySelectorAll('.toggle-btn').forEach(btn => {{
+                    btn.classList.remove('active');
+                }});
+                document.getElementById(viewName + '-btn').classList.add('active');
+                
+                // Initialize sorting for the new active table
+                initializeSorting();
+                
+                // Update sort info
+                updateSortInfo(5, 'desc');
+            }}
+            
+            function initializeSorting() {{
+                // Get the currently active table
+                const activeView = document.querySelector('.view-content.active');
+                const table = activeView.querySelector('table');
+                const headers = table.querySelectorAll('th');
+                
+                // Reset all headers
+                headers.forEach(header => {{
+                    header.classList.remove('asc', 'desc', 'sortable');
+                }});
+                
+                // Add sortable class and click handlers to appropriate headers
                 headers.forEach((header, index) => {{
                     if (index <= 6) {{ // All columns except the last one (watchlist symbols)
                         header.classList.add('sortable');
@@ -447,8 +562,14 @@ def save_html_report(performance_data, output_dir):
                     }}
                 }});
                 
-                // Set initial sort indicator
+                // Set initial sort indicator (1M Returns column)
                 headers[5].classList.add('desc');
+            }}
+            
+            // Initialize default sort on page load
+            window.onload = function() {{
+                updateSortInfo(5, 'desc');
+                initializeSorting();
             }};
         </script>
     </head>
@@ -458,8 +579,18 @@ def save_html_report(performance_data, output_dir):
             <div class="summary">
                 <h3>Watchlist: {watchlist_name}</h3>
                 <p><strong>Analysis Date:</strong> {performance_data['analysis_date'][:19]}</p>
-                <p><strong>Total Sectors Analyzed:</strong> {len(performance_data['sectors'])}</p>
+                <p><strong>Sector:Industry Groups:</strong> {len(performance_data['sectors'])} | <strong>Sector Groups:</strong> {len(performance_data['sectors_only'])}</p>
                 <p><strong>Watchlist Companies Found:</strong> {performance_data['total_watchlist_companies']}/{performance_data['total_symbols_requested']}</p>
+            </div>
+            
+            <div class="view-toggle">
+                <h4>📈 Analysis Views</h4>
+                <button id="sector-industry-btn" class="toggle-btn active" onclick="switchView('sector-industry')">
+                    Sector:Industry View ({len(performance_data['sectors'])} groups)
+                </button>
+                <button id="sector-btn" class="toggle-btn" onclick="switchView('sector')">
+                    Sector Only View ({len(performance_data['sectors_only'])} groups)
+                </button>
             </div>
             
             <div class="sort-info">
@@ -468,57 +599,92 @@ def save_html_report(performance_data, output_dir):
                 <p id="sortInfo"><strong>Current Sort:</strong> 1M Returns - Descending</p>
             </div>
             
-            <table id="performanceTable">
-                <thead>
-                    <tr>
-                        <th>Sector : Industry</th>
-                        <th>Companies</th>
-                        <th>WL</th>
-                        <th>1D Return %</th>
-                        <th>1W Return %</th>
-                        <th>1M Return %</th>
-                        <th>3M Return %</th>
-                        <th>Watchlist Symbols</th>
-                    </tr>
-                </thead>
-                <tbody>
-    """
+            <!-- Sector:Industry View -->
+            <div id="sector-industry-view" class="view-content active">
+                <table id="performanceTable">
+                    <thead>
+                        <tr>
+                            <th>Sector : Industry</th>
+                            <th>Companies</th>
+                            <th>WL</th>
+                            <th>1D Return %</th>
+                            <th>1W Return %</th>
+                            <th>1M Return %</th>
+                            <th>3M Return %</th>
+                            <th>Watchlist Symbols</th>
+                        </tr>
+                    </thead>
+                    <tbody>"""
     
-    for sector_data in sectors_data:
-        # Color coding for returns
-        def get_return_class(return_val):
-            if return_val > 5:
-                return 'positive'
-            elif return_val > 0:
-                return 'positive'
-            elif return_val > -5:
-                return 'negative'
-            else:
-                return 'negative'
-        
+    # Color coding function
+    def get_return_class(return_val):
+        if return_val > 0:
+            return 'positive'
+        else:
+            return 'negative'
+    
+    # Generate sector:industry table rows
+    for sector_data in sectors_industry_data:
         html_content += f"""
-                    <tr>
-                        <td class="sector-name">{sector_data['sector_industry']}</td>
-                        <td>{sector_data['company_count']}</td>
-                        <td><strong>{sector_data['watchlist_count']}</strong></td>
-                        <td class="{get_return_class(sector_data['returns_1d'])}">{sector_data['returns_1d']:.2f}%</td>
-                        <td class="{get_return_class(sector_data['returns_1w'])}">{sector_data['returns_1w']:.2f}%</td>
-                        <td class="{get_return_class(sector_data['returns_1m'])}">{sector_data['returns_1m']:.2f}%</td>
-                        <td class="{get_return_class(sector_data['returns_3m'])}">{sector_data['returns_3m']:.2f}%</td>
-                        <td class="watchlist-symbols">{', '.join(sector_data['watchlist_symbols'])}</td>
-                    </tr>
-        """
+                        <tr>
+                            <td class="sector-name">{sector_data['sector_industry']}</td>
+                            <td>{sector_data['company_count']}</td>
+                            <td><strong>{sector_data['watchlist_count']}</strong></td>
+                            <td class="{get_return_class(sector_data['returns_1d'])}">{sector_data['returns_1d']:.2f}%</td>
+                            <td class="{get_return_class(sector_data['returns_1w'])}">{sector_data['returns_1w']:.2f}%</td>
+                            <td class="{get_return_class(sector_data['returns_1m'])}">{sector_data['returns_1m']:.2f}%</td>
+                            <td class="{get_return_class(sector_data['returns_3m'])}">{sector_data['returns_3m']:.2f}%</td>
+                            <td class="watchlist-symbols">{', '.join(sector_data['watchlist_symbols'])}</td>
+                        </tr>"""
     
     html_content += """
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Sector Only View -->
+            <div id="sector-view" class="view-content">
+                <table id="performanceTableSector">
+                    <thead>
+                        <tr>
+                            <th>Sector</th>
+                            <th>Companies</th>
+                            <th>WL</th>
+                            <th>1D Return %</th>
+                            <th>1W Return %</th>
+                            <th>1M Return %</th>
+                            <th>3M Return %</th>
+                            <th>Watchlist Symbols</th>
+                        </tr>
+                    </thead>
+                    <tbody>"""
+    
+    # Generate sector-only table rows
+    for sector_data in sectors_only_data:
+        html_content += f"""
+                        <tr>
+                            <td class="sector-name">{sector_data['sector_industry']}</td>
+                            <td>{sector_data['company_count']}</td>
+                            <td><strong>{sector_data['watchlist_count']}</strong></td>
+                            <td class="{get_return_class(sector_data['returns_1d'])}">{sector_data['returns_1d']:.2f}%</td>
+                            <td class="{get_return_class(sector_data['returns_1w'])}">{sector_data['returns_1w']:.2f}%</td>
+                            <td class="{get_return_class(sector_data['returns_1m'])}">{sector_data['returns_1m']:.2f}%</td>
+                            <td class="{get_return_class(sector_data['returns_3m'])}">{sector_data['returns_3m']:.2f}%</td>
+                            <td class="watchlist-symbols">{', '.join(sector_data['watchlist_symbols'])}</td>
+                        </tr>"""
+    
+    html_content += """
+                    </tbody>
+                </table>
+            </div>
             
             <div class="summary">
                 <h3>📈 Performance Legend</h3>
                 <p><span class="positive">Green:</span> Positive returns | <span class="negative">Red:</span> Negative returns</p>
-                <p><strong>WL:</strong> Number of companies from your watchlist in this sector</p>
+                <p><strong>WL:</strong> Number of companies from your watchlist in this sector/industry</p>
+                <p><strong>Views:</strong> Toggle between detailed Sector:Industry analysis and broader Sector-only analysis</p>
                 <p><strong>Sorting:</strong> Click column headers to sort. ↑ = Ascending, ↓ = Descending, ↕️ = Sortable</p>
-                <p><strong>Default:</strong> Sorted by 1M Returns (best performing sectors first)</p>
+                <p><strong>Default:</strong> Sorted by 1M Returns (best performing groups first)</p>
             </div>
         </div>
     </body>

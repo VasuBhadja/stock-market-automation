@@ -332,10 +332,6 @@ def run_stockscans_to_tv_pipeline(watchlists):
         print(f"❌ StockScans export failed - Cannot proceed with CSV processing")
         return False
     
-    # Add delay for file system sync
-    print(f"\n⏱️  Waiting 3 seconds for CSV files to be written...")
-    time.sleep(3)
-    
     try:
         # Step 3B & 4: Process CSV and import to TradingView
         # Update the StockScans to TV configuration file
@@ -393,8 +389,6 @@ def process_single_watchlist_complete_pipeline(watchlist_name):
         with open('stockscans_import_pipeline.py', 'r', encoding='utf-8') as f:
             exec(f.read(), pipeline_namespace)
         
-        time.sleep(3)  # Brief pause
-        
         # Stage 2: StockScans → TradingView 
         # Update export config for single watchlist
         with open('config/StockScans_to_TV_pipeline.txt', 'w', encoding='utf-8') as f:
@@ -438,10 +432,6 @@ def main():
             successful += 1
         else:
             failed += 1
-        
-        # Brief pause between watchlists
-        if i < len(watchlists):
-            time.sleep(5)
     
     # Final summary
     print(f"\n{'='*60}")

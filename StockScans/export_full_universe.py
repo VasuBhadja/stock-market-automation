@@ -88,72 +88,111 @@ headers = {
 
 def fetch_full_universe_companies():
     """
-    Fetch full universe of NSE companies from StockScans API
+    Fetch full universe of NSE companies from StockScans API with pagination
     
     Returns:
         list: List of company data rows (including header), or empty list on failure
     """
     print("📊 Fetching full universe of NSE companies from StockScans...")
     
-    # Prepare API payload for full universe scan
-    payload = {
-        "ratiosType": "Default",
-        "timePeriod": "Latest",
-        "scan": {
-            "filters": [],
-            "index": [],
-            "industry": [],
-            "sector": [],
-            "tags": [["NSE"], ["Company"]],
-            "scanName": "",
-            "scanDescription": "",
-            "watchlistIds": []
-        },
-        "watchlistIds": [],
-        "order": "desc",
-        "orderBy": "Market Capitalization",
-        "offset": 0,
-        "limit": 5000
-    }
+    all_companies = []
+    headers_saved = False
+    offset = 0
+    page_size = 50  # API returns 50 records per page
+    total_records = None
     
-    try:
-        # Make POST request to StockScans API
-        response = requests.post(
-            BASE_URL,
-            headers=headers,
-            cookies=cookies,
-            json=payload
-        )
+    while True:
+        print(f"   📄 Fetching page {offset // page_size + 1} (offset: {offset})...")
         
-        if response.status_code == 200:
-            data = response.json()
+        # Prepare API payload for this page
+        payload = {
+            "ratiosType": "Default",
+            "timePeriod": "Latest",
+            "scan": {
+                "filters": [],
+                "index": [],
+                "industry": [],
+                "sector": [],
+                "tags": [["NSE"], ["Company"]],
+                "scanName": "",
+                "scanDescription": "",
+                "watchlistIds": []
+            },
+            "watchlistIds": [],
+            "order": "desc",
+            "orderBy": "Market Capitalization",
+            "offset": offset
+        }
+        
+        try:
+            # Make POST request to StockScans API
+            response = requests.post(
+                BASE_URL,
+                headers=headers,
+                cookies=cookies,
+                json=payload
+            )
             
-            # Extract table data from response
-            if 'table' in data and isinstance(data['table'], list):
-                table_data = data['table']
+            if response.status_code == 200:
+                data = response.json()
                 
-                if len(table_data) > 0:
-                    print(f"   ✅ Retrieved {len(table_data) - 1} companies (excluding header)")
-                    return table_data
+                # Get total records count from first response
+                if total_records is None and 'total' in data:
+                    total_records = data['total']
+                    print(f"   📊 Total records available: {total_records}")
+                
+                # Extract table data from response
+                if 'table' in data and isinstance(data['table'], list):
+                    table_data = data['table']
+                    
+                    if len(table_data) > 0:
+                        # Save headers from first page
+                        if not headers_saved:
+                            all_companies.append(table_data[0])  # Headers
+                            headers_saved = True
+                            print(f"   📋 Headers: {', '.join(table_data[0][:5])}...")
+                        
+                        # Add data rows (skip header row from subsequent pages)
+                        data_rows = table_data[1:] if offset == 0 else table_data[1:]
+                        all_companies.extend(data_rows)
+                        
+                        print(f"   ✅ Retrieved {len(data_rows)} companies from this page")
+                        
+                        # Check if we've got all records
+                        current_total = len(all_companies) - 1  # Subtract header row
+                        if current_total >= total_records or len(data_rows) == 0:
+                            print(f"   🏁 All records fetched: {current_total} companies")
+                            break
+                        
+                        # Move to next page
+                        offset += page_size
+                        
+                    else:
+                        print("   ⚠️  Empty response from API")
+                        break
                 else:
-                    print("   ⚠️  Empty response from API")
-                    return []
+                    print("   ❌ Invalid response format - 'table' key not found")
+                    print(f"   Response keys: {list(data.keys()) if isinstance(data, dict) else 'Not a dict'}")
+                    break
+                    
             else:
-                print("   ❌ Invalid response format - 'table' key not found")
-                print(f"   Response keys: {list(data.keys()) if isinstance(data, dict) else 'Not a dict'}")
-                print(f"   Response preview: {str(data)[:200]}...")
-                return []
+                print(f"   ❌ API request failed: HTTP {response.status_code}")
+                print(f"   Response: {response.text[:300]}...")
+                break
                 
-        else:
-            print(f"   ❌ API request failed: HTTP {response.status_code}")
-            print(f"   Response: {response.text[:300]}...")
-            return []
-            
-    except requests.exceptions.RequestException as e:
-        print(f"   ❌ Network error: {e}")
-        return []
-    except Exception as e:
-        print(f"   ❌ Unexpected error: {e}")
+        except requests.exceptions.RequestException as e:
+            print(f"   ❌ Network error: {e}")
+            break
+        except Exception as e:
+            print(f"   ❌ Unexpected error: {e}")
+            break
+    
+    if all_companies:
+        total_companies = len(all_companies) - 1  # Subtract header row
+        print(f"   🎉 Total companies fetched: {total_companies}")
+        return all_companies
+    else:
+        print("   ❌ No data fetched")
         return []
 
 def save_full_universe_to_csv(table_data, output_directory):
@@ -298,7 +337,7 @@ Examples:
     print(f"{'='*80}")
     print(f"⏰ Started at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print(f"🎯 Target: All NSE companies")
-    print(f"📊 Max limit: 5000 companies")
+    print(f"📊 Max limit: 50000 companies")
     
     if args.output:
         print(f"📁 Output directory: {args.output}")
@@ -312,10 +351,8 @@ Examples:
     # Exit with appropriate code
     if results['success']:
         print("🎉 Full universe export completed successfully!")
-        sys.exit(0)
     else:
         print("⚠️  Export failed")
-        sys.exit(1)
 
 if __name__ == "__main__":
     main()

@@ -581,7 +581,6 @@ def main():
         # Brief pause between watchlists (except for the last one) - helps with API rate limiting
         if i < len(watchlists):
             print(f"\n⏳ Waiting 2 seconds before processing next watchlist...")
-            time.sleep(2)
     
     # Final summary
     print(f"\n{'='*80}")

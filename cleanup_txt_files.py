@@ -1,16 +1,18 @@
 """
-Repository TXT & CSV Files Cleanup Script
-=========================================
+Repository Cleanup Script - TXT, CSV, HTML & JSON Files
+=======================================================
 
 FUNCTIONALITY:
 =============
-This script recursively scans all directories and subdirectories in the repository
-and deletes .txt and .csv files while preserving files in protected directories like 'config/'.
+This script recurs    print(f"{'='*80}")
+    response = input(f"⚠️  Are you sure you want to delete {len(cleanup_files)} file(s) ({file_stats['txt']} TXT + {file_stats['csv']} CSV + {file_stats['html']} HTML + {file_stats['json']} JSON)? (y/N): ")
+    return response.lower() in ['y', 'yes']ly scans all directories and subdirectories in the repository
+and deletes .txt, .csv, .html, and .json files while preserving files in protected directories like 'config/'.
 
 FEATURES:
 ========
 ✅ Recursive directory scanning
-✅ Multi-format cleanup (.txt and .csv files)
+✅ Multi-format cleanup (.txt, .csv, .html, and .json files)
 ✅ Selective cleanup (skips protected directories)
 ✅ Detailed logging and progress reporting
 ✅ Safety confirmation before deletion
@@ -29,6 +31,8 @@ FILE TYPES CLEANED:
 ==================
 ✅ .txt files (temporary text files, exports, results)
 ✅ .csv files (downloaded data, processed outputs)
+✅ .html files (generated reports, web outputs)
+✅ .json files (data exports, API responses)
 
 USAGE EXAMPLES:
 ==============
@@ -67,7 +71,7 @@ def get_protected_directories():
 
 def scan_cleanup_files(root_directory, protected_dirs, verbose=True):
     """
-    Recursively scan for .txt and .csv files while skipping protected directories.
+    Recursively scan for .txt, .csv, .html, and .json files while skipping protected directories.
     
     Args:
         root_directory (str): Root directory to start scanning
@@ -81,10 +85,10 @@ def scan_cleanup_files(root_directory, protected_dirs, verbose=True):
     directories_scanned = 0
     total_files_scanned = 0
     protected_files = []
-    file_stats = {'txt': 0, 'csv': 0}
+    file_stats = {'txt': 0, 'csv': 0, 'html': 0, 'json': 0}
     
     if verbose:
-        print(f"🔍 Scanning repository for .txt and .csv files...")
+        print(f"🔍 Scanning repository for .txt, .csv, .html, and .json files...")
         print(f"📁 Root directory: {root_directory}")
         print(f"🛡️  Protected directories: {', '.join(sorted(protected_dirs))}")
         print()
@@ -101,7 +105,7 @@ def scan_cleanup_files(root_directory, protected_dirs, verbose=True):
         for file in files:
             total_files_scanned += 1
             
-            if file.endswith('.txt') or file.endswith('.csv'):
+            if file.endswith(('.txt', '.csv', '.html', '.json')):
                 file_path = os.path.join(root, file)
                 relative_path = os.path.relpath(file_path, root_directory)
                 file_extension = file.split('.')[-1].lower()
@@ -116,8 +120,12 @@ def scan_cleanup_files(root_directory, protected_dirs, verbose=True):
                     if verbose:
                         if file_extension == 'txt':
                             print(f"📄 Found TXT: {relative_path}")
-                        else:
+                        elif file_extension == 'csv':
                             print(f"📊 Found CSV: {relative_path}")
+                        elif file_extension == 'html':
+                            print(f"🌐 Found HTML: {relative_path}")
+                        else:  # json
+                            print(f"📋 Found JSON: {relative_path}")
     
     return cleanup_files_to_delete, directories_scanned, total_files_scanned, protected_files, file_stats
 
@@ -139,6 +147,8 @@ def confirm_deletion(cleanup_files, protected_files, file_stats):
     print(f"🗑️  Files to be deleted: {len(cleanup_files)}")
     print(f"   📄 TXT files: {file_stats['txt']}")
     print(f"   📊 CSV files: {file_stats['csv']}")
+    print(f"   🌐 HTML files: {file_stats['html']}")
+    print(f"   📋 JSON files: {file_stats['json']}")
     print(f"🛡️  Protected files: {len(protected_files)}")
     print(f"📁 Total files found: {len(cleanup_files) + len(protected_files)}")
     
@@ -157,7 +167,7 @@ def confirm_deletion(cleanup_files, protected_files, file_stats):
             print(f"   - [{file_extension}] {relative_path}")
     
     if not cleanup_files:
-        print(f"\n✅ No .txt or .csv files found that need deletion!")
+        print(f"\n✅ No .txt, .csv, .html, or .json files found that need deletion!")
         return False
     
     print(f"\n{'='*80}")
@@ -166,7 +176,7 @@ def confirm_deletion(cleanup_files, protected_files, file_stats):
 
 def delete_cleanup_files(cleanup_files, dry_run=False, verbose=True):
     """
-    Delete the specified .txt and .csv files.
+    Delete the specified .txt, .csv, .html, and .json files.
     
     Args:
         cleanup_files (list): List of file paths to delete
@@ -228,7 +238,7 @@ def delete_cleanup_files(cleanup_files, dry_run=False, verbose=True):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Repository TXT & CSV Files Cleanup Script - Recursively delete .txt and .csv files while preserving config files",
+        description="Repository Files Cleanup Script - Recursively delete .txt, .csv, .html, and .json files while preserving config files",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 USAGE EXAMPLES:
@@ -251,7 +261,7 @@ PROTECTED DIRECTORIES:
 - __pycache__/ (Python cache)
 - venv/ (virtual environment)
 
-This script deletes both .txt and .csv files while leaving all other file types untouched.
+This script deletes .txt, .csv, .html, and .json files while leaving all other file types untouched.
 """
     )
     
@@ -269,7 +279,7 @@ This script deletes both .txt and .csv files while leaving all other file types 
     
     if not args.quiet:
         print(f"{'='*100}")
-        print(f"🧹 REPOSITORY TXT & CSV FILES CLEANUP SCRIPT")
+        print(f"🧹 REPOSITORY FILES CLEANUP SCRIPT (TXT, CSV, HTML, JSON)")
         print(f"{'='*100}")
         print(f"⏰ Started at: {time.strftime('%Y-%m-%d %H:%M:%S')}")
         if args.dry_run:
@@ -284,7 +294,7 @@ This script deletes both .txt and .csv files while leaving all other file types 
     root_directory = os.getcwd()
     protected_dirs = get_protected_directories()
     
-    # Scan for .txt and .csv files
+    # Scan for .txt, .csv, .html, and .json files
     cleanup_files, dirs_scanned, files_scanned, protected_files, file_stats = scan_cleanup_files(
         root_directory, protected_dirs, verbose=not args.quiet
     )
@@ -298,13 +308,15 @@ This script deletes both .txt and .csv files while leaving all other file types 
         print(f"🗑️  Files to delete: {len(cleanup_files)}")
         print(f"   📄 TXT files: {file_stats['txt']}")
         print(f"   📊 CSV files: {file_stats['csv']}")
+        print(f"   🌐 HTML files: {file_stats['html']}")
+        print(f"   📋 JSON files: {file_stats['json']}")
         print(f"🛡️  Protected files: {len(protected_files)}")
         print(f"📁 Total files found: {len(cleanup_files) + len(protected_files)}")
     
     # Check if there are files to delete
     if not cleanup_files:
         if not args.quiet:
-            print(f"\n✅ No .txt or .csv files found that need deletion!")
+            print(f"\n✅ No .txt, .csv, .html, or .json files found that need deletion!")
             if protected_files:
                 print(f"🛡️  {len(protected_files)} file(s) were protected and kept.")
         return
@@ -340,6 +352,8 @@ This script deletes both .txt and .csv files while leaving all other file types 
         print(f"   🗑️  Files processed: {len(cleanup_files)}")
         print(f"      📄 TXT files: {file_stats['txt']}")
         print(f"      📊 CSV files: {file_stats['csv']}")
+        print(f"      🌐 HTML files: {file_stats['html']}")
+        print(f"      📋 JSON files: {file_stats['json']}")
         print(f"   ✅ Successful operations: {successful}")
         print(f"   ❌ Failed operations: {failed}")
         print(f"   🛡️  Protected files: {len(protected_files)}")
@@ -349,10 +363,14 @@ This script deletes both .txt and .csv files while leaving all other file types 
                 print(f"\n🔍 Dry run: {successful} file(s) would be deleted")
                 print(f"   📄 TXT files: {file_stats['txt']}")
                 print(f"   📊 CSV files: {file_stats['csv']}")
+                print(f"   🌐 HTML files: {file_stats['html']}")
+                print(f"   📋 JSON files: {file_stats['json']}")
             else:
                 print(f"\n🎉 Successfully deleted {successful} file(s)!")
                 print(f"   📄 TXT files: {file_stats['txt']}")
                 print(f"   📊 CSV files: {file_stats['csv']}")
+                print(f"   🌐 HTML files: {file_stats['html']}")
+                print(f"   📋 JSON files: {file_stats['json']}")
         
         if failed > 0:
             print(f"\n⚠️  {failed} operation(s) failed:")
@@ -366,9 +384,9 @@ This script deletes both .txt and .csv files while leaving all other file types 
     else:
         # Quiet mode summary
         if args.dry_run:
-            print(f"Dry run: {successful} files would be deleted ({file_stats['txt']} TXT, {file_stats['csv']} CSV), {failed} errors, {len(protected_files)} protected")
+            print(f"Dry run: {successful} files would be deleted ({file_stats['txt']} TXT, {file_stats['csv']} CSV, {file_stats['html']} HTML, {file_stats['json']} JSON), {failed} errors, {len(protected_files)} protected")
         else:
-            print(f"Cleanup: {successful} files deleted ({file_stats['txt']} TXT, {file_stats['csv']} CSV), {failed} errors, {len(protected_files)} protected")
+            print(f"Cleanup: {successful} files deleted ({file_stats['txt']} TXT, {file_stats['csv']} CSV, {file_stats['html']} HTML, {file_stats['json']} JSON), {failed} errors, {len(protected_files)} protected")
 
 if __name__ == "__main__":
     main()
