@@ -51,16 +51,16 @@ def fetch_watchlist_mappings():
                         watchlist_id = str(watchlist['id'])
                         watchlist_mappings[name] = watchlist_id
             
-            print(f"✓ Fetched {len(watchlist_mappings)} watchlist mappings from TradingView")
+            print(f"[OK] Fetched {len(watchlist_mappings)} watchlist mappings from TradingView")
             return watchlist_mappings
             
         else:
-            print(f"❌ Error fetching watchlists: HTTP {response.status_code}")
+            print(f"[ERROR] Error fetching watchlists: HTTP {response.status_code}")
             print(f"Response: {response.text}")
             return {}
             
     except Exception as e:
-        print(f"❌ Error fetching watchlist mappings: {e}")
+        print(f"[ERROR] Error fetching watchlist mappings: {e}")
         return {}
 
 def get_watchlist_id(watchlist_name):
@@ -98,7 +98,7 @@ def print_all_watchlists():
         for name, watchlist_id in mappings.items():
             print(f"{name:20} -> {watchlist_id}")
     else:
-        print("❌ No watchlists found or failed to fetch")
+        print("[ERROR] No watchlists found or failed to fetch")
 
 if __name__ == "__main__":
     # When run directly, show all available watchlists

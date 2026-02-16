@@ -66,7 +66,8 @@ def get_cookies(site_name):
     cookies_path = get_cookies_path(site_name)
     
     try:
-        with open(cookies_path, 'r', encoding='utf-8') as f:
+        # Open with UTF-8 and ignore encoding errors
+        with open(cookies_path, 'r', encoding='utf-8', errors='ignore') as f:
             content = f.read()
             
         # Debug: Check if file is empty
@@ -75,8 +76,13 @@ def get_cookies(site_name):
             print(f"File path: {cookies_path}")
             exit(1)
             
-        # Debug: Show first few characters
-        print(f"[DEBUG] First 50 characters of {site_name} cookie file: {repr(content[:50])}")
+        # Debug: Show first few characters (safely encoded for console)
+        preview = repr(content[:50])
+        try:
+            # Try to print with safe encoding
+            print(f"[DEBUG] First 50 characters of {site_name} cookie file: {preview}")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            print(f"[DEBUG] {site_name} cookie file loaded (contains special characters)")
         
         # Determine file format based on file extension and content
         if cookies_path.endswith('.txt'):
@@ -99,7 +105,7 @@ def get_cookies(site_name):
                 print(f"⚠️  JSON parsing failed for {site_name}, treating as raw cookie string")
                 cookies_dict = parse_cookie_string(content.strip())
         
-        print(f"✓ Loaded {len(cookies_dict)} cookies for {site_name}")
+        print(f"[OK] Loaded {len(cookies_dict)} cookies for {site_name}")
         return cookies_dict
         
     except FileNotFoundError:
@@ -111,7 +117,7 @@ def get_cookies(site_name):
         print(f"File path: {cookies_path}")
         print(f"File size: {os.path.getsize(cookies_path)} bytes")
         # Show first few lines for debugging
-        with open(cookies_path, 'r', encoding='utf-8') as f:
+        with open(cookies_path, 'r', encoding='utf-8', errors='ignore') as f:
             first_lines = f.read(200)
         print(f"First 200 characters: {repr(first_lines)}")
         print(f"[TIP] Tip: For {site_name}, you can use either:")
@@ -119,7 +125,12 @@ def get_cookies(site_name):
         print(f"   - Raw cookie string in {site_name}_cookie.txt")
         exit(1)
     except Exception as e:
-        print(f"[ERROR] Error loading {site_name} cookies: {e}")
+        # Safely encode the exception message
+        try:
+            error_msg = str(e).encode('utf-8', errors='replace').decode('utf-8', errors='replace')
+        except:
+            error_msg = "Unknown error"
+        print(f"[ERROR] Error loading {site_name} cookies: {error_msg}")
         print(f"File path: {cookies_path}")
         exit(1)
 

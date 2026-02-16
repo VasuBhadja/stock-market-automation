@@ -95,7 +95,7 @@ def load_full_universe_csv():
         print_success(f"Loaded {len(df)} companies from full universe CSV")
         
         # Check required columns
-        required_columns = ['companyId', 'Industry', 'Sector', 'Returns 1D', 'Returns 1W', 'Returns 1M', 'Returns 3M']
+        required_columns = ['companyId', 'Industry', 'Sector', 'Market Capitalization', 'Returns 1D', 'Returns 1W', 'Returns 1M', 'Returns 3M']
         missing_columns = [col for col in required_columns if col not in df.columns]
         
         if missing_columns:
@@ -104,10 +104,13 @@ def load_full_universe_csv():
             print_info(f"   Missing: {', '.join(missing_columns)}")
             return None
         
-        # Clean data - convert returns to numeric, handle NaN
+        # Clean data - convert returns and market cap to numeric, handle NaN
         returns_columns = ['Returns 1D', 'Returns 1W', 'Returns 1M', 'Returns 3M']
         for col in returns_columns:
             df[col] = pd.to_numeric(df[col], errors='coerce')
+        
+        # Convert Market Capitalization to numeric
+        df['Market Capitalization'] = pd.to_numeric(df['Market Capitalization'], errors='coerce')
         
         # Remove rows with missing essential data
         df_clean = df.dropna(subset=['companyId', 'Industry', 'Sector'])
@@ -189,6 +192,11 @@ def analyze_sectoral_performance(watchlist_name, full_universe_df):
     
     print_info(f"   📊 Found {len(watchlist_companies)}/{len(symbols)} watchlist symbols in universe data")
     
+    # Show market cap filtering info
+    total_companies_in_universe = len(full_universe_df)
+    companies_above_1000cr = len(full_universe_df[full_universe_df['Market Capitalization'] > 1000])
+    print_info(f"   💰 Market Cap Filter: {companies_above_1000cr}/{total_companies_in_universe} companies have market cap > 1000Cr")
+    
     # Group by sector:industry and calculate performance metrics
     sector_industry_performance = defaultdict(lambda: {
         'companies': [],
@@ -231,15 +239,17 @@ def analyze_sectoral_performance(watchlist_name, full_universe_df):
         if sector == 'NAN':
             continue
         
-        # Find all companies in the same sector:industry
+        # Find all companies in the same sector:industry with market cap > 1000Cr
         peer_companies_si = full_universe_df[
             (full_universe_df['Sector'].str.strip().str.upper() == sector) &
-            (full_universe_df['Industry'].str.strip().str.upper() == industry)
+            (full_universe_df['Industry'].str.strip().str.upper() == industry) &
+            (full_universe_df['Market Capitalization'] > 1000)
         ].copy()
         
-        # Find all companies in the same sector only
+        # Find all companies in the same sector only with market cap > 1000Cr
         peer_companies_s = full_universe_df[
-            full_universe_df['Sector'].str.strip().str.upper() == sector
+            (full_universe_df['Sector'].str.strip().str.upper() == sector) &
+            (full_universe_df['Market Capitalization'] > 1000)
         ].copy()
         
         # Process sector:industry data
@@ -249,6 +259,7 @@ def analyze_sectoral_performance(watchlist_name, full_universe_df):
                     company_data = {
                         'symbol': peer['companyId'],
                         'name': peer.get('Name', ''),
+                        'market_cap': peer['Market Capitalization'] if pd.notna(peer['Market Capitalization']) else 0,
                         'returns_1d': peer['Returns 1D'] if pd.notna(peer['Returns 1D']) else 0,
                         'returns_1w': peer['Returns 1W'] if pd.notna(peer['Returns 1W']) else 0,
                         'returns_1m': peer['Returns 1M'] if pd.notna(peer['Returns 1M']) else 0,
@@ -277,6 +288,7 @@ def analyze_sectoral_performance(watchlist_name, full_universe_df):
                 company_data = {
                     'symbol': peer['companyId'],
                     'name': peer.get('Name', ''),
+                    'market_cap': peer['Market Capitalization'] if pd.notna(peer['Market Capitalization']) else 0,
                     'returns_1d': peer['Returns 1D'] if pd.notna(peer['Returns 1D']) else 0,
                     'returns_1w': peer['Returns 1W'] if pd.notna(peer['Returns 1W']) else 0,
                     'returns_1m': peer['Returns 1M'] if pd.notna(peer['Returns 1M']) else 0,
