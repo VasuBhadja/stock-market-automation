@@ -60,7 +60,7 @@ from config.cookiemanager import get_cookies
 from config.fetchStockScansIDs import fetch_watchlist_mappings
 
 # API configuration
-BASE_URL = "https://www.stockscans.in/api/user/watchlist-table-companies"
+BASE_URL = "https://www.stockscans.in/api/user/watchlists/table"
 
 # Load cookies at module level
 cookies = get_cookies('stockscans')

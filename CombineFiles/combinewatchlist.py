@@ -273,20 +273,30 @@ def load_symbols_from_file(file_path):
         print(f"❌ Error loading symbols from {file_path}: {e}")
         return []
 
-def save_combined_symbols(symbols, target_name):
+def save_combined_symbols(sections, target_name):
     """
-    Save combined symbols to target watchlist file
+    Save sectioned symbols to target watchlist file
     
     Args:
-        symbols: List of symbols to save
+        sections: List of tuples in format (watchlist_name, [symbols...])
         target_name: Name of the target watchlist (without .txt extension)
     
     Returns:
         bool: True if successful, False otherwise
     """
     try:
-        # Join symbols with commas
-        content = ','.join(symbols)
+        # Build output as: ###WatchlistName,SYMBOL1,SYMBOL2,###NextWatchlist,SYMBOL3...
+        section_parts = []
+        total_symbols = 0
+
+        for watchlist_name, symbols in sections:
+            if not symbols:
+                continue
+            section_parts.append(f"###{watchlist_name}")
+            section_parts.extend(symbols)
+            total_symbols += len(symbols)
+
+        content = ','.join(section_parts)
         
         # Get output directories
         combine_files_dir, import_tv_dir = get_output_directories()
@@ -306,7 +316,7 @@ def save_combined_symbols(symbols, target_name):
         with open(import_output_path, 'w', encoding='utf-8') as f:
             f.write(content)
         
-        print(f"✅ Saved {len(symbols)} symbols to {target_name}.txt")
+        print(f"✅ Saved {total_symbols} symbols across {len(sections)} section(s) to {target_name}.txt")
         print(f"   📂 CombineFiles/{target_name}.txt")
         print(f"   📂 ImportToTV/{target_name}.txt")
         
@@ -339,6 +349,7 @@ def combine_watchlists(target_name, source_names):
     print(f"📁 Source directory: {tv_filter_dir}")
     
     all_symbols = []
+    sections = []
     processed_files = []
     missing_files = []
     
@@ -355,8 +366,17 @@ def combine_watchlists(target_name, source_names):
         
         if symbols:
             all_symbols.extend(symbols)
+            # Remove duplicates only within this source watchlist section.
+            unique_section_symbols = []
+            section_seen = set()
+            for symbol in symbols:
+                if symbol not in section_seen:
+                    unique_section_symbols.append(symbol)
+                    section_seen.add(symbol)
+
+            sections.append((source_name, unique_section_symbols))
             processed_files.append(source_name)
-            print(f"   ✅ {source_name}.txt: {len(symbols)} symbols")
+            print(f"   ✅ {source_name}.txt: {len(unique_section_symbols)} symbols")
         else:
             print(f"   ⚠️  {source_name}.txt: No symbols loaded")
             missing_files.append(source_name)
@@ -367,15 +387,14 @@ def combine_watchlists(target_name, source_names):
             print(f"   Missing files: {', '.join(missing_files)}")
         return False
     
-    # Remove duplicates while preserving order
+    # Compute unique total only for reporting.
     unique_symbols = []
     seen = set()
-    
     for symbol in all_symbols:
         if symbol not in seen:
             unique_symbols.append(symbol)
             seen.add(symbol)
-    
+
     duplicates_removed = len(all_symbols) - len(unique_symbols)
     
     print(f"\n📊 MERGE STATISTICS:")
@@ -383,10 +402,11 @@ def combine_watchlists(target_name, source_names):
     print(f"   📄 Missing files: {len(missing_files)}")
     print(f"   � Total symbols collected: {len(all_symbols)}")
     print(f"   🔄 Duplicates removed: {duplicates_removed}")
-    print(f"   ✨ Unique symbols: {len(unique_symbols)}")
+    print(f"   ✨ Unique symbols (across all sources): {len(unique_symbols)}")
+    print(f"   🧩 Output sections: {len(sections)}")
     
     # Save the combined watchlist
-    success = save_combined_symbols(unique_symbols, target_name)
+    success = save_combined_symbols(sections, target_name)
     
     if success:
         print(f"\n✅ Successfully merged {len(processed_files)} files into {target_name}.txt")

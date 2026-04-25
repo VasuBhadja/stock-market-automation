@@ -100,7 +100,7 @@ from config.cookiemanager import get_cookies
 from config.fetchStockScansIDs import fetch_watchlist_mappings
 
 # StockScans API configuration
-STOCKSCANS_BASE_URL = "https://www.stockscans.in/api/user/watchlist-table-companies"
+STOCKSCANS_BASE_URL = "https://www.stockscans.in/api/user/watchlists/table"
 
 # StockScans API headers
 STOCKSCANS_HEADERS = {

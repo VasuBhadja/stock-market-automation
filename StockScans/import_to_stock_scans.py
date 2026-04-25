@@ -153,14 +153,14 @@ def delete_watchlist(watchlist_id, watchlist_name):
     Returns:
         bool: True if successful, False otherwise
     """
-    delete_url = f"{BASE_URL}/delete-watchlist"
+    delete_url = f"{BASE_URL}/watchlists"
     
     payload = {
         "watchlistId": watchlist_id
     }
     
     try:
-        response = requests.post(delete_url, headers=headers, cookies=cookies, json=payload)
+        response = requests.delete(delete_url, headers=headers, cookies=cookies, json=payload)
         
         if response.status_code == 200:
             print(f"✓ Deleted watchlist: {watchlist_name}")
@@ -184,7 +184,7 @@ def create_watchlist(watchlist_name):
     Returns:
         str: Watchlist ID if successful, None otherwise
     """
-    create_url = f"{BASE_URL}/create-new-watchlist"
+    create_url = f"{BASE_URL}/watchlists"
     
     payload = {
         "watchlistName": watchlist_name,
@@ -225,7 +225,7 @@ def add_symbols_to_watchlist(watchlist_id, watchlist_name, symbols):
         print(f"⚠️  No symbols to add to {watchlist_name}")
         return True
     
-    add_url = f"{BASE_URL}/add-bulk-watchlist-company-ids"
+    add_url = f"{BASE_URL}/watchlists/company-ids/bulk"
     
     payload = {
         "watchlistId": watchlist_id,

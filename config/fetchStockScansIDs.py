@@ -25,7 +25,7 @@ def fetch_watchlist_mappings():
         cookies = get_cookies('stockscans')
         
         # StockScans API endpoint for getting all watchlists
-        url = "https://www.stockscans.in/api/user/get-full-watchlists"
+        url = "https://www.stockscans.in/api/user/watchlists/full"
         
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36',
@@ -110,7 +110,7 @@ def get_watchlist_details():
         cookies = get_cookies('stockscans')
         
         # StockScans API endpoint for getting all watchlists
-        url = "https://www.stockscans.in/api/user/get-full-watchlists"
+        url = "https://www.stockscans.in/api/user/watchlists/full"
         
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36',
