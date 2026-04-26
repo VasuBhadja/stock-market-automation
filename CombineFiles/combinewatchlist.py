@@ -352,6 +352,7 @@ def combine_watchlists(target_name, source_names):
     sections = []
     processed_files = []
     missing_files = []
+    global_seen = set()
     
     # Process each source watchlist file
     for source_name in source_names:
@@ -366,13 +367,16 @@ def combine_watchlists(target_name, source_names):
         
         if symbols:
             all_symbols.extend(symbols)
-            # Remove duplicates only within this source watchlist section.
+            # Keep symbols unique globally across sections.
+            # If a symbol appears in multiple source watchlists, it is retained
+            # only in the first section where it appears.
             unique_section_symbols = []
             section_seen = set()
             for symbol in symbols:
-                if symbol not in section_seen:
+                if symbol not in section_seen and symbol not in global_seen:
                     unique_section_symbols.append(symbol)
                     section_seen.add(symbol)
+                    global_seen.add(symbol)
 
             sections.append((source_name, unique_section_symbols))
             processed_files.append(source_name)
