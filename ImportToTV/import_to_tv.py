@@ -349,7 +349,7 @@ def main():
     if not watchlist_mappings:
         print("[ERROR] Failed to fetch watchlist mappings from TradingView")
         print("Please check your internet connection and TradingView cookies")
-        return
+        return [], list(args.watchlist_names)
     
     print(f"[OK] Fetched {len(watchlist_mappings)} watchlist mappings")
     
@@ -388,6 +388,8 @@ def main():
     print(f"\n{'='*60}")
     print(f"IMPORT COMPLETED")
     print(f"{'='*60}")
+
+    return successful_imports, failed_imports
 
 if __name__ == "__main__":
     main()

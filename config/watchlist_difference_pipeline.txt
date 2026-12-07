@@ -1,0 +1,4 @@
+# Format: target_watchlist:[watchlist_1,watchlist_2,...]
+# Logic: target_watchlist = watchlist_1 - watchlist_2 - watchlist_3 - ...
+
+Diff:[Easy Money,Absolute Momentum, A, VCP, Persistent Momentum, Diff]

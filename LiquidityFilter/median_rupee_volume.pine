@@ -1,0 +1,80 @@
+//@version=6
+// Median 1-minute rupee volume over a rolling window of minutes.
+//
+// HOW TO RUN
+//   Pine Screener -> add this indicator -> set the screener timeframe to 1D.
+//   Do NOT run it on the 1-minute timeframe: the screener only calculates the
+//   last 500 bars, which on 1m is ~1.3 sessions. Running on 1D and pulling the
+//   1-minute data via request.security_lower_tf() gives full granularity with
+//   plenty of history to spare.
+//
+// WHY THE ZERO PADDING MATTERS
+//   TradingView builds bars from trades, so a minute with no trades produces no
+//   bar at all - it is absent from the array, not present as a zero. A median
+//   over only the minutes that traded is therefore biased upward, and biased
+//   hardest on exactly the illiquid names this screen is meant to catch.
+//   Padding each session back up to `sessionMinutes` restores the missing
+//   minutes. We never need to know *which* minutes were missing, only how many.
+
+indicator("Median 1m Rupee Volume", overlay = false)
+
+windowMinutes  = input.int(2000, "Rolling window (minutes)",  minval = 100)
+sessionMinutes = input.int(375,  "Minutes in a full session", minval = 1)
+
+// One request.*() call. Screener allows up to five.
+minuteRupeeVol = request.security_lower_tf(syminfo.tickerid, "1", close * volume, calc_bars_count = 20000)
+
+// A single pool of per-minute rupee volume, zero-filled for untraded minutes
+// and trimmed to the last `windowMinutes` entries. Every output below is
+// derived from this one array - no session bookkeeping needed.
+var array<float> pool = array.new<float>()
+
+// Only accumulate over the handful of recent sessions the window can reach.
+// Without this the script would pad and trim across all 500 daily bars, which
+// is wasted work on every symbol the screener touches.
+sessionsNeeded = math.ceil(windowMinutes / sessionMinutes) + 2
+inRange        = last_bar_index - bar_index <= sessionsNeeded
+
+barCount = array.size(minuteRupeeVol)
+
+if inRange and barCount > 0
+    for i = 0 to barCount - 1
+        array.push(pool, array.get(minuteRupeeVol, i))
+
+    // Guarded: Pine `for` loops run *backwards* when the end is below the
+    // start, so `for j = 1 to 0` would silently execute rather than skip.
+    pad = sessionMinutes - barCount
+    if pad > 0
+        for j = 1 to pad
+            array.push(pool, 0.0)
+
+    while array.size(pool) > windowMinutes
+        array.shift(pool)
+
+// Sorting a 2000-element array on every one of 500 bars, for every symbol in
+// the watchlist, is what makes a screener time out. Only the final bar is read.
+var float medianLakh       = na
+var float medianTradedLakh = na
+var float coverage         = na
+
+if barstate.islast and array.size(pool) > 0
+    traded = array.new<float>()
+    for i = 0 to array.size(pool) - 1
+        v = array.get(pool, i)
+        if v > 0
+            array.push(traded, v)
+
+    // The number to threshold on. Goes to zero once a stock is silent for more
+    // than half the window, which is the correct verdict for such a name.
+    medianLakh := array.median(pool) / 100000
+
+    // Typical size when it *does* trade. A large gap vs medianLakh means the
+    // stock trades in bursts rather than continuously.
+    medianTradedLakh := array.size(traded) > 0 ? array.median(traded) / 100000 : 0.0
+
+    // Share of minutes in the window with any trade at all, 0.0 to 1.0.
+    coverage := array.size(traded) / array.size(pool)
+
+plot(medianLakh,       "Median 1m turnover, zero-filled (Rs lakh)")
+plot(medianTradedLakh, "Median 1m turnover, traded mins (Rs lakh)")
+plot(coverage,         "Minute coverage (0-1)")

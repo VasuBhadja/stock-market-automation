@@ -28,6 +28,11 @@ The script supports two input modes:
 1. **MAPPING MODE** (Dynamic Configuration):
    Configuration File: config/merge_watchlists_pipeline.txt
    Format: target_watchlist:[source1,source2,source3]
+
+    Optional section selection for a source can be written as:
+    source_watchlist:Section1
+    source_watchlist:PHARMACEUTICALS:PHARMA
+    source_watchlist:[Section1,Section2,Section3]
    
    Example Configuration:
    ```
@@ -159,6 +164,155 @@ import argparse
 import shutil
 import re
 
+def split_top_level_items(text, delimiter=','):
+    """Split a delimited string while preserving nested bracketed groups."""
+    items = []
+    current = []
+    depth = 0
+
+    for char in text:
+        if char == '[':
+            depth += 1
+        elif char == ']' and depth > 0:
+            depth -= 1
+
+        if char == delimiter and depth == 0:
+            item = ''.join(current).strip()
+            if item:
+                items.append(item)
+            current = []
+            continue
+
+        current.append(char)
+
+    item = ''.join(current).strip()
+    if item:
+        items.append(item)
+
+    return items
+
+def parse_source_spec(source_spec):
+    """Split a source spec into watchlist name and optional section selector list."""
+    source_spec = source_spec.strip()
+    if ':' not in source_spec:
+        return source_spec, None
+
+    watchlist_name, section_selector = source_spec.split(':', 1)
+    watchlist_name = watchlist_name.strip()
+    section_selector = section_selector.strip() or None
+
+    if not section_selector:
+        return watchlist_name, None
+
+    if section_selector.startswith('[') and section_selector.endswith(']'):
+        section_selector = section_selector[1:-1].strip()
+        selectors = split_top_level_items(section_selector) if section_selector else []
+        return watchlist_name, selectors or None
+
+    selectors = [selector.strip() for selector in re.split(r'[|;]', section_selector) if selector.strip()]
+    if selectors:
+        return watchlist_name, selectors
+
+    return watchlist_name, [section_selector]
+
+def parse_watchlist_sections(content, default_section_name):
+    """Return a list of (section_name, symbols) tuples from a watchlist file."""
+    content = content.strip()
+    if not content:
+        return []
+
+    if '###' not in content:
+        symbols = [symbol.strip() for symbol in content.split(',') if symbol.strip()]
+        return [(default_section_name, symbols)] if symbols else []
+
+    sections = []
+    for raw_section in content.split('###'):
+        raw_section = raw_section.strip()
+        if not raw_section:
+            continue
+
+        if ',' in raw_section:
+            section_name, symbols_str = raw_section.split(',', 1)
+            symbols = [symbol.strip() for symbol in symbols_str.split(',') if symbol.strip()]
+        else:
+            section_name = raw_section
+            symbols = []
+
+        section_name = section_name.strip()
+        if not section_name or not symbols:
+            continue
+
+        sections.append((section_name, symbols))
+
+    return sections
+
+def select_sections(sections, section_selector):
+    """Filter parsed sections by an optional selector."""
+    if not section_selector:
+        return sections
+
+    if isinstance(section_selector, (list, tuple)):
+        selected_sections = []
+        seen = set()
+        for selector in section_selector:
+            for section_name, symbols in select_sections(sections, selector):
+                key = (section_name, tuple(symbols))
+                if key in seen:
+                    continue
+                seen.add(key)
+                selected_sections.append((section_name, symbols))
+        return selected_sections
+
+    selector = section_selector.strip().lstrip('#')
+    section_index_match = re.fullmatch(r'(?:section\s*)?(\d+)', selector, re.IGNORECASE)
+    if section_index_match:
+        section_index = int(section_index_match.group(1)) - 1
+        if 0 <= section_index < len(sections):
+            return [sections[section_index]]
+        return []
+
+    selector_casefold = selector.casefold()
+    matched_sections = [section for section in sections if section[0].strip().casefold() == selector_casefold]
+
+    if matched_sections:
+        return matched_sections
+
+    def parse_date_like(text):
+        parts = [part for part in re.split(r'[^0-9]+', text) if part]
+        if len(parts) != 3:
+            return None
+
+        first, second, third = parts
+        if len(first) > 2 or len(second) > 2 or len(third) not in (2, 4):
+            return None
+
+        day = int(first)
+        month = int(second)
+        year = int(third)
+        if year < 100:
+            year += 2000 if year < 70 else 1900
+
+        if not (1 <= day <= 31 and 1 <= month <= 12):
+            return None
+
+        return year, month, day
+
+    selector_date = parse_date_like(selector)
+    if not selector_date:
+        return []
+
+    dated_sections = []
+    for section_name, symbols in sections:
+        section_date = parse_date_like(section_name)
+        if section_date:
+            dated_sections.append((abs((section_date[0] - selector_date[0]) * 372 + (section_date[1] - selector_date[1]) * 31 + (section_date[2] - selector_date[2])), section_name, symbols))
+
+    if not dated_sections:
+        return []
+
+    dated_sections.sort(key=lambda item: item[0])
+    return [(dated_sections[0][1], dated_sections[0][2])]
+
 def parse_merge_mappings(config_file):
     """
     Parse merge mappings from configuration file
@@ -204,7 +358,7 @@ def parse_merge_mappings(config_file):
             sources_str = match.group(2).strip()
             
             # Parse source list
-            sources = [source.strip() for source in sources_str.split(',') if source.strip()]
+            sources = split_top_level_items(sources_str)
             
             if not sources:
                 print(f"⚠️  Warning: No sources specified for target '{target_name}' on line {line_num}")
@@ -232,6 +386,21 @@ def get_tv_filter_dir():
     parent_dir = os.path.dirname(current_dir)
     return os.path.join(parent_dir, 'TV_Filter')
 
+def get_export_dir():
+    """Get the path to the raw TradingView export directory."""
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    parent_dir = os.path.dirname(current_dir)
+    return os.path.join(parent_dir, 'ExportFromTradingview')
+
+def get_export_dir_candidates():
+    """Return possible raw export directories, preserving historical folder spellings."""
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    parent_dir = os.path.dirname(current_dir)
+    return [
+        os.path.join(parent_dir, 'ExportFromTradingview'),
+        os.path.join(parent_dir, 'ExportFromTradingView'),
+    ]
+
 def get_output_directories():
     """Get paths to output directories"""
     current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -242,15 +411,16 @@ def get_output_directories():
     
     return combine_files_dir, import_tv_dir
 
-def load_symbols_from_file(file_path):
+def load_sections_from_file(file_path, default_section_name):
     """
-    Load symbols from a watchlist file
+    Load sections from a watchlist file
     
     Args:
         file_path: Path to the watchlist file
+        default_section_name: Fallback section name for plain watchlists
     
     Returns:
-        list: List of symbols from the file
+        list: List of tuples in the form (section_name, [symbols...])
     """
     try:
         with open(file_path, 'r', encoding='utf-8') as f:
@@ -260,11 +430,11 @@ def load_symbols_from_file(file_path):
             print(f"⚠️  Warning: {os.path.basename(file_path)} is empty")
             return []
         
-        # Split by comma and clean up symbols
-        symbols = [symbol.strip() for symbol in content.split(',') if symbol.strip()]
-        
-        print(f"📄 Loaded {len(symbols)} symbols from {os.path.basename(file_path)}")
-        return symbols
+        sections = parse_watchlist_sections(content, default_section_name)
+
+        total_symbols = sum(len(symbols) for _, symbols in sections)
+        print(f"📄 Loaded {total_symbols} symbols across {len(sections)} section(s) from {os.path.basename(file_path)}")
+        return sections
         
     except FileNotFoundError:
         print(f"❌ Error: File not found: {file_path}")
@@ -326,13 +496,14 @@ def save_combined_symbols(sections, target_name):
         print(f"❌ Error saving combined file for {target_name}: {e}")
         return False
 
-def combine_watchlists(target_name, source_names):
+def combine_watchlists(target_name, source_specs):
     """
     Combine multiple watchlist files into a target watchlist
     
     Args:
         target_name: Name of the target watchlist (without .txt extension)
-        source_names: List of source watchlist names to combine
+        source_specs: List of source watchlist specs to combine. Each spec may be
+            either "WatchlistName" or "WatchlistName:SectionName".
     
     Returns:
         bool: True if successful, False otherwise
@@ -344,7 +515,7 @@ def combine_watchlists(target_name, source_names):
         return False
     
     print(f"\n{'='*60}")
-    print(f"🎯 MERGING: {' + '.join(source_names)} → {target_name}")
+    print(f"🎯 MERGING: {' + '.join(source_specs)} → {target_name}")
     print(f"{'='*60}")
     print(f"📁 Source directory: {tv_filter_dir}")
     
@@ -355,7 +526,8 @@ def combine_watchlists(target_name, source_names):
     global_seen = set()
     
     # Process each source watchlist file
-    for source_name in source_names:
+    for source_spec in source_specs:
+        source_name, section_selector = parse_source_spec(source_spec)
         file_path = os.path.join(tv_filter_dir, f"{source_name}.txt")
         
         if not os.path.exists(file_path):
@@ -363,13 +535,43 @@ def combine_watchlists(target_name, source_names):
             missing_files.append(source_name)
             continue
         
-        symbols = load_symbols_from_file(file_path)
-        
-        if symbols:
+        parsed_sections = []
+
+        if section_selector:
+            for export_dir in get_export_dir_candidates():
+                export_file_path = os.path.join(export_dir, f"{source_name}.txt")
+                if os.path.exists(export_file_path):
+                    raw_sections = load_sections_from_file(export_file_path, source_name)
+                    if len(raw_sections) > 1:
+                        parsed_sections = raw_sections
+                        print(f"   ↪ Using raw export sections from {export_file_path}")
+                        break
+
+        if not parsed_sections:
+            parsed_sections = load_sections_from_file(file_path, source_name)
+
+        if not parsed_sections:
+            print(f"   ⚠️  {source_name}.txt: No symbols loaded")
+            missing_files.append(source_name)
+            continue
+
+        selected_sections = select_sections(parsed_sections, section_selector)
+        if section_selector and not selected_sections:
+            print(f"⚠️  Warning: Section '{section_selector}' not found in {source_name}.txt")
+            missing_files.append(f"{source_name}:{section_selector}")
+            continue
+
+        processed_files.append(source_name)
+        for section_name, symbols in selected_sections:
+            if not symbols:
+                print(f"   ⚠️  {source_name}.txt[{section_name}]: No symbols loaded")
+                continue
+
             all_symbols.extend(symbols)
+
             # Keep symbols unique globally across sections.
             # If a symbol appears in multiple source watchlists, it is retained
-            # only in the first section where it appears.
+            # only in the first output section where it appears.
             unique_section_symbols = []
             section_seen = set()
             for symbol in symbols:
@@ -378,12 +580,9 @@ def combine_watchlists(target_name, source_names):
                     section_seen.add(symbol)
                     global_seen.add(symbol)
 
-            sections.append((source_name, unique_section_symbols))
-            processed_files.append(source_name)
-            print(f"   ✅ {source_name}.txt: {len(unique_section_symbols)} symbols")
-        else:
-            print(f"   ⚠️  {source_name}.txt: No symbols loaded")
-            missing_files.append(source_name)
+            output_section_name = source_name if section_name == source_name else f"{source_name}:{section_name}"
+            sections.append((output_section_name, unique_section_symbols))
+            print(f"   ✅ {source_name}.txt[{section_name}]: {len(unique_section_symbols)} symbols")
     
     if not all_symbols:
         print(f"❌ No symbols found in any of the specified source files for {target_name}")

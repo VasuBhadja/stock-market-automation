@@ -20,17 +20,16 @@ Input:
     * Market_Cap_Minimum: Minimum market cap threshold
 
 API Details:
-  - Endpoint: https://www.stockscans.in/api/company/scan-company-results
+  - Endpoint: https://www.stockscans.in/api/scans/result/run
   - Method: POST
   - Authentication: Cookie-based (authtoken)
-  - Response Type: JSON with company financial data including growth metrics
-  - Pagination: offset parameter (0, 20, 40, ... until all results fetched)
-    Each call returns 20 companies
+    - Response Type: JSON with `resultTables` entries containing metaRatios and resultTable blocks
+    - Pagination: offset parameter advances by the number of result entries returned
 
 Process:
   - Makes multiple API calls incrementing offset by 20 until all results retrieved
-  - Extracts consolidated (C) results from response
-  - Resolves company IDs to readable names using metaRatios
+    - Extracts consolidated (C) results from response when available, otherwise falls back to standalone (S)
+    - Resolves company IDs and display names from metaRatios
 
 Output: In-memory collection of company data with growth metrics
 
@@ -49,9 +48,8 @@ Configuration parameters (all from ep_stockscans_to_TV_pipeline.csv):
 
 Filtering Logic:
   - For each company's consolidated (C) results:
-    * Latest quarter: 202512 (column index 3)
-    * Growth metrics: columns 4 (QoQ) and 5 (YoY)
-    * Applies minimum threshold filters across all 4 financial metrics
+    * Growth metrics: QoQ and YoY values from the result table
+      * Applies minimum threshold filters across revenue, operating profit, PAT, and EPS
   - Company is INCLUDED only if ALL metrics meet their respective minimums
   - Null/missing values are treated as filtering-out the company
 
@@ -106,11 +104,98 @@ import os
 import subprocess
 import csv
 from datetime import datetime
+import time
 
 # Add parent directory to path for imports
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from config.cookiemanager import get_cookies
+
+
+def get_ep_cache_path():
+    """Return cache file path for EP growth scan data."""
+    return os.path.join(
+        os.path.dirname(__file__),
+        'StockScansDownloadedFiles',
+        'ep_growth_scan_cache.csv'
+    )
+
+
+def save_companies_cache(companies):
+    """Persist latest successful growth scan rows for 429 fallback runs."""
+    if not companies:
+        return
+
+    cache_path = get_ep_cache_path()
+    os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+
+    # Build stable field order: common keys first, then remaining keys alphabetically.
+    preferred = [
+        'companyId', 'Name', 'Market Capitalization',
+        'Revenue Growth QoQ', 'Revenue Growth YoY',
+        'Operating Profit Growth QoQ', 'Operating Profit Growth YoY',
+        'PAT Growth QoQ', 'PAT Growth YoY',
+        'EPS Growth QoQ', 'EPS Growth YoY', 'EPS Growth TTM'
+    ]
+    all_keys = set()
+    for row in companies:
+        if isinstance(row, dict):
+            all_keys.update(row.keys())
+
+    fieldnames = [k for k in preferred if k in all_keys]
+    fieldnames.extend(sorted(k for k in all_keys if k not in fieldnames))
+
+    try:
+        with open(cache_path, 'w', newline='', encoding='utf-8') as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction='ignore')
+            writer.writeheader()
+            writer.writerows(companies)
+        print_info(f"Saved EP cache with {len(companies)} rows: {cache_path}")
+    except Exception as e:
+        print_warning(f"Could not save EP cache: {e}")
+
+
+def load_companies_cache():
+    """Load cached growth scan rows when live API is rate-limited."""
+    cache_path = get_ep_cache_path()
+    if not os.path.exists(cache_path):
+        return []
+
+    try:
+        with open(cache_path, 'r', newline='', encoding='utf-8') as f:
+            reader = csv.DictReader(f)
+            rows = list(reader)
+        print_warning(f"Using cached EP data ({len(rows)} rows) due to API rate limit: {cache_path}")
+        return rows
+    except Exception as e:
+        print_warning(f"Could not load EP cache: {e}")
+        return []
+
+
+def load_companies_from_full_universe_csv():
+    """Load local full_universe.csv as a last-resort offline fallback."""
+    csv_path = os.path.join(
+        os.path.dirname(__file__),
+        'StockScansDownloadedFiles',
+        'full_universe.csv'
+    )
+
+    if not os.path.exists(csv_path):
+        return []
+
+    try:
+        with open(csv_path, 'r', newline='', encoding='utf-8') as f:
+            reader = csv.DictReader(f)
+            rows = list(reader)
+
+        if rows:
+            print_warning(
+                f"Using offline full_universe.csv ({len(rows)} rows) due to API rate limit: {csv_path}"
+            )
+        return rows
+    except Exception as e:
+        print_warning(f"Could not load full_universe.csv fallback: {e}")
+        return []
 
 # Color codes for terminal output
 class Colors:
@@ -130,19 +215,87 @@ def print_header(text):
 
 def print_success(text):
     """Print success message"""
-    print(f"{Colors.GREEN}✅ {text}{Colors.END}")
+    print(f"{Colors.GREEN}[OK] {text}{Colors.END}")
 
 def print_error(text):
     """Print error message"""
-    print(f"{Colors.RED}❌ {text}{Colors.END}")
+    print(f"{Colors.RED}[ERR] {text}{Colors.END}")
 
 def print_info(text):
     """Print info message"""
-    print(f"{Colors.CYAN}ℹ️  {text}{Colors.END}")
+    print(f"{Colors.CYAN}[INFO] {text}{Colors.END}")
 
 def print_warning(text):
     """Print warning message"""
-    print(f"{Colors.YELLOW}⚠️  {text}{Colors.END}")
+    print(f"{Colors.YELLOW}[WARN] {text}{Colors.END}")
+
+
+def parse_float(value):
+    """Safely convert a value to float, returning None for blanks or invalid values."""
+    if value is None:
+        return None
+
+    try:
+        if isinstance(value, str):
+            value = value.replace(',', '').strip()
+            if not value or value.lower() in {'none', 'null'}:
+                return None
+        return float(value)
+    except (ValueError, TypeError):
+        return None
+
+
+def normalize_result_table_entry(entry):
+    """Flatten a StockScans results/scan response item into the pipeline row shape."""
+    if not isinstance(entry, dict):
+        return None
+
+    meta = entry.get('metaRatios') or {}
+    result_tables = entry.get('resultTable') or {}
+
+    chosen_source = None
+    chosen_table = None
+
+    fundamentals_source = meta.get('Fundamentals Source')
+    if fundamentals_source in result_tables and isinstance(result_tables.get(fundamentals_source), list):
+        chosen_source = fundamentals_source
+        chosen_table = result_tables.get(fundamentals_source)
+    else:
+        for candidate in ('C', 'S'):
+            if isinstance(result_tables.get(candidate), list):
+                chosen_source = candidate
+                chosen_table = result_tables.get(candidate)
+                break
+
+    normalized = {
+        'companyId': entry.get('companyId', 'UNKNOWN'),
+        'Name': meta.get('Name', entry.get('companyId', 'UNKNOWN')),
+        'Market Capitalization': meta.get('Market Capitalization'),
+        'Last Result Date': meta.get('Last Result Date'),
+        'Fundamentals Source': chosen_source or fundamentals_source,
+    }
+
+    if entry.get('quarterDate') is not None:
+        normalized['quarterDate'] = entry.get('quarterDate')
+
+    if not chosen_table or len(chosen_table) < 2:
+        return normalized
+
+    metric_rows = {}
+    for row in chosen_table[1:]:
+        if not isinstance(row, list) or not row:
+            continue
+        metric_rows[str(row[0]).strip().lower()] = row
+
+    for metric_name in ('Revenue', 'Operating Profit', 'PAT', 'EPS'):
+        row = metric_rows.get(metric_name.lower())
+        if not row:
+            continue
+
+        normalized[f'{metric_name} Growth YoY'] = parse_float(row[1]) if len(row) > 1 else None
+        normalized[f'{metric_name} Growth QoQ'] = parse_float(row[2]) if len(row) > 2 else None
+
+    return normalized
 
 def load_config():
     """
@@ -200,13 +353,21 @@ def load_config():
     except ValueError as e:
         print_error(f"Invalid numeric parameter in config: {e}")
         sys.exit(1)
+
+    watchlists = [item.strip() for item in config['TV_Watchlist'].split(',') if item.strip()]
+    if not watchlists:
+        print_error("TV_Watchlist must contain at least one watchlist name")
+        sys.exit(1)
+
+    config['TV_Watchlists'] = watchlists
+    config['TV_Watchlist'] = watchlists[0]
     
     return config
 
 def fetch_stockscans_data(cookies, config):
     """
     Fetch company data from StockScans API using pagination.
-    Makes multiple API calls with incrementing offset until all results fetched.
+    Makes multiple API calls until the API returns an empty result page or its total is reached.
     
     Args:
         cookies (dict): Authentication cookies
@@ -215,31 +376,31 @@ def fetch_stockscans_data(cookies, config):
     Returns:
         list: List of company data dictionaries
     """
-    api_url = "https://www.stockscans.in/api/company/scan-company-results"
+    api_url = "https://www.stockscans.in/api/scans/result/run"
     
     headers = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         'Origin': 'https://www.stockscans.in',
-        'Referer': 'https://www.stockscans.in/result-scans'
+        'Referer': 'https://www.stockscans.in/scans/new?industry=Miscellaneous&filters='
     }
     
     all_companies = []
     offset = 0
     total_companies = None
+    max_retries = 5
     
     print_info(f"Starting API fetch with Market Cap >= {config['Market_Cap_Minimum']}")
     print_info(f"Result Date: {config['ResultDate']}")
     
     while True:
-        # Build payload with market cap filter and other parameters
         payload = {
             "scan": {
                 "filters": [
                     {
-                        "left": "Market Capitalization",
-                        "right": str(config['Market_Cap_Minimum']),
+                        "left": "Market Capitalization ",
+                        "right": format(config['Market_Cap_Minimum'], 'g'),
                         "sign": ">="
                     }
                 ],
@@ -250,57 +411,115 @@ def fetch_stockscans_data(cookies, config):
             "order": "desc",
             "orderBy": "Last Result Date",
             "offset": offset,
-            "resultDate": config['ResultDate'],
+            "resultDate": "",
             "searchCompany": "",
             "documentType": "",
-            "quarters": 6
+            "quarter": None
         }
         
         try:
             print_info(f"Fetching offset {offset}...")
-            response = requests.post(api_url, json=payload, cookies=cookies, headers=headers, timeout=30)
-            
-            if response.status_code != 200:
-                print_error(f"API Error at offset {offset}: HTTP {response.status_code}")
+            response = None
+            for attempt in range(max_retries + 1):
+                response = requests.post(api_url, json=payload, cookies=cookies, headers=headers, timeout=30)
+
+                if response.status_code == 200:
+                    break
+
+                if response.status_code in (429, 500, 502, 503, 504) and attempt < max_retries:
+                    wait_seconds = min(2 ** attempt, 20)
+                    print_warning(
+                        f"API returned HTTP {response.status_code} at offset {offset}. "
+                        f"Retrying in {wait_seconds}s (attempt {attempt + 1}/{max_retries})..."
+                    )
+                    time.sleep(wait_seconds)
+                    continue
+
+                error_detail = (
+                    f"API Error at offset {offset}: HTTP {response.status_code}. "
+                    f"Fetched {len(all_companies)} of "
+                    f"{total_companies if total_companies is not None else 'an unknown number of'} "
+                    "companies so far."
+                )
+                if response.status_code == 401:
+                    error_detail += (
+                        " The StockScans authtoken is expired or unauthorized; "
+                        "refresh config/cookies/stockscans_cookie.txt."
+                    )
+                print_error(error_detail)
                 print_error(f"Response: {response.text[:200]}")
-                break
+
+                if response.status_code == 429 and not all_companies:
+                    cached = load_companies_cache()
+                    if cached:
+                        return cached
+
+                    offline_rows = load_companies_from_full_universe_csv()
+                    if offline_rows:
+                        return offline_rows
+
+                raise RuntimeError(
+                    f"{error_detail} Refusing to continue with incomplete results."
+                )
             
             data = response.json()
             
-            # Extract total count from first request
-            if total_companies is None:
-                total_companies = data.get('total', 0)
-                print_info(f"Total companies matching filter: {total_companies}")
-            
-            # Extract companies from response
             result_tables = data.get('resultTables', [])
+
+            if total_companies is None and data.get('total') is not None:
+                try:
+                    total_companies = int(data['total'])
+                except (TypeError, ValueError):
+                    print_warning(f"Ignoring invalid API total value: {data['total']!r}")
+                if total_companies is not None:
+                    print_info(f"Total companies matching filter: {total_companies}")
+
+            if not isinstance(result_tables, list):
+                print_error("Invalid API response: 'resultTables' is not a list")
+                break
+
             if not result_tables:
                 print_info(f"No more companies at offset {offset}")
+                if total_companies is not None and len(all_companies) < total_companies:
+                    raise RuntimeError(
+                        f"StockScans returned no more results at offset {offset}, but "
+                        f"only {len(all_companies)} of {total_companies} companies were fetched."
+                    )
                 break
-            
-            companies_in_batch = len(result_tables)
-            all_companies.extend(result_tables)
+
+            batch_companies = []
+            for entry in result_tables:
+                normalized = normalize_result_table_entry(entry)
+                if normalized:
+                    batch_companies.append(normalized)
+
+            entries_in_batch = len(result_tables)
+            companies_in_batch = len(batch_companies)
+            all_companies.extend(batch_companies)
             print_success(f"Fetched {companies_in_batch} companies (Total so far: {len(all_companies)})")
             
-            # Check if we've fetched all results
-            end_position = data.get('end', offset + companies_in_batch)
-            if end_position >= total_companies:
+            if total_companies is not None and offset + entries_in_batch >= total_companies:
                 print_success(f"Fetched all {total_companies} companies")
                 break
             
-            # Increment offset for next batch
-            offset += 20
+            # The endpoint accepts an offset but exposes no page-size parameter.
+            # Advance using the raw page length and request another page until it is empty.
+            offset += entries_in_batch
             
         except requests.exceptions.RequestException as e:
-            print_error(f"Request failed at offset {offset}: {e}")
-            break
+            raise RuntimeError(
+                f"Request failed at offset {offset}; refusing to continue with "
+                f"{len(all_companies)} potentially incomplete results: {e}"
+            ) from e
         except json.JSONDecodeError as e:
-            print_error(f"Failed to parse response JSON at offset {offset}: {e}")
-            break
-        except Exception as e:
-            print_error(f"Unexpected error at offset {offset}: {e}")
-            break
+            raise RuntimeError(
+                f"Failed to parse response JSON at offset {offset}; refusing to "
+                f"continue with {len(all_companies)} potentially incomplete results: {e}"
+            ) from e
     
+    if all_companies:
+        save_companies_cache(all_companies)
+
     return all_companies
 
 def extract_financial_value(result_table, row_index, col_index):
@@ -352,57 +571,84 @@ def filter_companies_by_growth(companies, config):
     
     print_info(f"Applying growth filters to {len(companies)} companies...")
     
+    skipped_market_cap = 0
+    skipped_missing_metrics = 0
+
+    columns_available = set()
+    for company in companies:
+        if isinstance(company, dict):
+            columns_available.update(company.keys())
+
+    def has_any_column(candidates):
+        return any(col in columns_available for col in candidates)
+
+    def first_metric_value(company, candidates):
+        for col in candidates:
+            if col in company:
+                value = parse_float(company.get(col))
+                if value is not None:
+                    return value
+        return None
+
+    criteria = [
+        ("Revenue QoQ", ["Revenue Growth QoQ"], config['Revenue_QOQ_Min']),
+        ("Revenue YoY", ["Revenue Growth YoY"], config['Revenue_YOY_Min']),
+        ("Operating Profit QoQ", ["Operating Profit Growth QoQ"], config['Operating_Profit_QOQ_Min']),
+        ("Operating Profit YoY", ["Operating Profit Growth YoY"], config['Operating_Profit_YOY_Min']),
+        ("PAT QoQ", ["PAT Growth QoQ"], config['PAT_QOQ_Min']),
+        ("PAT YoY", ["PAT Growth YoY"], config['PAT_YOY_Min']),
+        ("EPS QoQ", ["EPS Growth QoQ", "EPS Growth TTM", "EPS Growth YoY"], config['EPS_QOQ_Min']),
+        ("EPS YoY", ["EPS Growth YoY", "EPS Growth TTM", "EPS Growth QoQ"], config['EPS_YOY_Min']),
+    ]
+
+    active_criteria = [c for c in criteria if has_any_column(c[1])]
+    skipped_criteria = [c[0] for c in criteria if not has_any_column(c[1])]
+
+    if active_criteria:
+        print_info("Active growth filters: " + ", ".join(name for name, _, _ in active_criteria))
+    if skipped_criteria:
+        print_warning(
+            "Skipped unavailable growth filters: " + ", ".join(skipped_criteria)
+        )
+
     for company in companies:
         try:
             company_id = company.get('companyId', 'UNKNOWN')
-            company_name = company.get('metaRatios', {}).get('Name', company_id)
-            
-            # Get consolidated results, fallback to standalone if C is missing
-            result_table = company.get('resultTable', {}).get('C', [])
-            if not result_table or len(result_table) < 7:
-                # Try standalone results if consolidated is missing
-                result_table = company.get('resultTable', {}).get('S', [])
-                if not result_table or len(result_table) < 7:
-                    continue  # Skip if neither consolidated nor standalone data available
-            
-            # Extract growth values from the latest quarter data
-            # Row structure: [Index, Company, Q1, Q2, Q3 (Latest), QoQ Growth, YoY Growth]
-            # For our data:
-            # Row 1: Revenue (index 1)
-            # Row 2: Operating Profit (index 2)
-            # Row 4: PAT (index 4)
-            # Row 6: EPS (index 6)
-            
-            revenue_qoq = extract_financial_value(result_table, 1, 4)
-            revenue_yoy = extract_financial_value(result_table, 1, 5)
-            op_profit_qoq = extract_financial_value(result_table, 2, 4)
-            op_profit_yoy = extract_financial_value(result_table, 2, 5)
-            pat_qoq = extract_financial_value(result_table, 4, 4)
-            pat_yoy = extract_financial_value(result_table, 4, 5)
-            eps_qoq = extract_financial_value(result_table, 6, 4)
-            eps_yoy = extract_financial_value(result_table, 6, 5)
-            
-            # Check for None values (missing data)
-            if any(v is None for v in [revenue_qoq, revenue_yoy, op_profit_qoq, op_profit_yoy,
-                                        pat_qoq, pat_yoy, eps_qoq, eps_yoy]):
+            company_name = company.get('Name', company_id)
+            last_result_date = company.get('Last Result Date')
+
+            if last_result_date != config['ResultDate']:
                 continue
-            
-            # Apply all filters - must pass ALL conditions
-            if (revenue_qoq >= config['Revenue_QOQ_Min'] and
-                revenue_yoy >= config['Revenue_YOY_Min'] and
-                op_profit_qoq >= config['Operating_Profit_QOQ_Min'] and
-                op_profit_yoy >= config['Operating_Profit_YOY_Min'] and
-                pat_qoq >= config['PAT_QOQ_Min'] and
-                pat_yoy >= config['PAT_YOY_Min'] and
-                eps_qoq >= config['EPS_QOQ_Min'] and
-                eps_yoy >= config['EPS_YOY_Min']):
-                
+
+            market_cap = parse_float(company.get('Market Capitalization'))
+            if market_cap is None or market_cap < config['Market_Cap_Minimum']:
+                skipped_market_cap += 1
+                continue
+
+            metric_values = []
+            for _, candidates, _ in active_criteria:
+                metric_values.append(first_metric_value(company, candidates))
+
+            if any(v is None for v in metric_values):
+                skipped_missing_metrics += 1
+                continue
+
+            passes = True
+            for idx, (_, _, threshold) in enumerate(active_criteria):
+                if metric_values[idx] < threshold:
+                    passes = False
+                    break
+
+            if passes:
                 filtered_companies.append((company_id, company_name))
         
         except Exception as e:
             print_warning(f"Error processing company: {e}")
             continue
     
+    print_info(f"Skipped {skipped_market_cap} companies due to market cap filter")
+    print_info(f"Skipped {skipped_missing_metrics} companies due to missing growth metrics")
+
     return filtered_companies
 
 def create_filtered_file(filtered_companies, config):
@@ -429,63 +675,67 @@ def create_filtered_file(filtered_companies, config):
     # Create content with date header and comma-separated symbols
     content = f"###{date_str}," + ",".join(company_ids)
     
-    # Write to file with watchlist name so import_to_tv.py can find it
     output_dir = os.path.join(os.path.dirname(__file__), 'ImportToTV')
     os.makedirs(output_dir, exist_ok=True)
-    
-    # Use the watchlist name from config as the filename
-    watchlist_filename = config['TV_Watchlist']
-    output_path = os.path.join(output_dir, f'{watchlist_filename}.txt')
-    
-    try:
-        with open(output_path, 'w') as f:
-            f.write(content)
-        print_success(f"Created {watchlist_filename}.txt with {len(company_ids)} companies")
-        return output_path
-    except Exception as e:
-        print_error(f"Failed to create {watchlist_filename}.txt: {e}")
-        sys.exit(1)
 
-def import_to_tradingview(watchlist_name):
+    created_files = []
+    for watchlist_name in config['TV_Watchlists']:
+        output_path = os.path.join(output_dir, f'{watchlist_name}.txt')
+
+        try:
+            with open(output_path, 'w') as f:
+                f.write(content)
+            print_success(f"Created {watchlist_name}.txt with {len(company_ids)} companies")
+            created_files.append(output_path)
+        except Exception as e:
+            print_error(f"Failed to create {watchlist_name}.txt: {e}")
+            sys.exit(1)
+
+    return created_files
+
+def import_to_tradingview(watchlist_names):
     """
-    Call import_to_tv.py to import filtered companies to TradingView watchlist.
+    Call import_to_tv.py to import filtered companies to one or more TradingView watchlists.
     
     Args:
-        watchlist_name (str): TradingView watchlist name from config
+        watchlist_names (list[str]): TradingView watchlist names from config
     
     Returns:
-        bool: True if import successful
+        bool: True if all imports successful
     """
     import_script = os.path.join(os.path.dirname(__file__), 'ImportToTV', 'import_to_tv.py')
     
     if not os.path.exists(import_script):
         print_error(f"import_to_tv.py not found at {import_script}")
         return False
+
+    if isinstance(watchlist_names, str):
+        watchlist_names = [watchlist_names]
     
     try:
-        print_info(f"Importing to watchlist '{watchlist_name}'...")
-        
-        # Call import_to_tv.py with watchlist name from config
-        # The file should be named {watchlist_name}.txt
-        result = subprocess.run(
-            [sys.executable, import_script, watchlist_name],
-            capture_output=True,
-            text=True,
-            timeout=120
-        )
-        
-        # Print output from import script
-        if result.stdout:
-            print(result.stdout)
-        if result.stderr:
-            print_warning(result.stderr)
-        
-        if result.returncode == 0:
-            print_success("Successfully imported to TradingView!")
-            return True
-        else:
-            print_error(f"Import failed with return code {result.returncode}")
-            return False
+        all_success = True
+        for watchlist_name in watchlist_names:
+            print_info(f"Importing to watchlist '{watchlist_name}'...")
+
+            result = subprocess.run(
+                [sys.executable, import_script, watchlist_name],
+                capture_output=True,
+                text=True,
+                timeout=120
+            )
+
+            if result.stdout:
+                print(result.stdout)
+            if result.stderr:
+                print_warning(result.stderr)
+
+            if result.returncode == 0:
+                print_success(f"Successfully imported to TradingView watchlist '{watchlist_name}'")
+            else:
+                print_error(f"Import failed for watchlist '{watchlist_name}' with return code {result.returncode}")
+                all_success = False
+
+        return all_success
     
     except subprocess.TimeoutExpired:
         print_error("Import script timed out")
@@ -504,7 +754,7 @@ def main():
     print_success("Configuration loaded successfully")
     print_info(f"  Result Date: {config['ResultDate']}")
     print_info(f"  Market Cap Minimum: {config['Market_Cap_Minimum']}")
-    print_info(f"  TV Watchlist: {config['TV_Watchlist']}")
+    print_info(f"  TV Watchlists: {', '.join(config['TV_Watchlists'])}")
     
     # Stage 2: Load cookies
     print_header("STAGE 2: Loading StockScans Cookies")
@@ -517,7 +767,11 @@ def main():
     
     # Stage 3: Fetch data from StockScans API
     print_header("STAGE 3: Fetching Data from StockScans API")
-    companies = fetch_stockscans_data(cookies, config)
+    try:
+        companies = fetch_stockscans_data(cookies, config)
+    except RuntimeError as e:
+        print_error(str(e))
+        sys.exit(1)
     print_success(f"Fetched {len(companies)} companies from StockScans API")
     
     if not companies:
@@ -546,13 +800,13 @@ def main():
     
     # Stage 6: Import to TradingView
     print_header("STAGE 6: Importing to TradingView")
-    success = import_to_tradingview(config['TV_Watchlist'])
+    success = import_to_tradingview(config['TV_Watchlists'])
     
     # Summary
     print_header("PIPELINE COMPLETED")
     if success:
         print_success(f"Pipeline completed successfully!")
-        print_success(f"Imported {len(filtered)} filtered companies to watchlist '{config['TV_Watchlist']}'")
+        print_success(f"Imported {len(filtered)} filtered companies to watchlists '{', '.join(config['TV_Watchlists'])}'")
     else:
         print_warning("Pipeline completed with warnings - check TradingView import status")
 

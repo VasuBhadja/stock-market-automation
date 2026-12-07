@@ -1,0 +1,26 @@
+# Fyers credentials and the daily access token
+config/fyers_credentials.json
+config/cookies/fyers_token.json
+
+# Google service account key used by TradeJournal
+TradeJournal/credentials.json
+credentials.json
+
+# Fyers SDK logs - these contain request/response payloads
+*.log
+fyersApi.log
+fyersRequests.log
+
+# LiquidityFilter working files
+LiquidityFilter/cache/
+LiquidityFilter/output/
+
+# Python bytecode and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+
+# Temporary JavaScript bundles extracted during scraping
+tmp_js/

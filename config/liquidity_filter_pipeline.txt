@@ -1,0 +1,22 @@
+# Liquidity filter pipeline
+# Format: Source Watchlist:Target Watchlist
+#
+# Each line exports the source watchlist from TradingView, screens it on median
+# 1-minute rupee volume, and writes the survivors to the target watchlist.
+# The target is CLEARED before every import.
+#
+# Thresholds come from the command line and apply to every line:
+#   python liquidity_filter_pipeline.py --min-median 3 --min-coverage 0.6
+#
+# A line can override them for itself with a third field:
+#   Penny Stocks:Penny Filtered:min_median=1,min_coverage=0.5
+#
+# Watchlist names may contain spaces. They may not contain a colon.
+
+# A:A_Filtered:min_median=10
+B:B_Filtered:min_median=10
+# Pure Technical Buyable:Pure Technical Buyable_Filtered:min_median=10
+# Delayed EP:Delayed EP_Filtered:min_median=5
+# Absolute Momentum:Absolute Momentum_Filtered:min_median=5
+# VCP:VCP_Filtered:min_median=5
+# Easy Money:Easy Money: min_median=5

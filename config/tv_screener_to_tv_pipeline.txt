@@ -1,0 +1,15 @@
+# TradingView screeners -> one sectioned TradingView watchlist
+# Format: Target Watchlist:[Screen 1, Screen 2, ...]
+#
+# Each screen becomes a section in the target watchlist, in the order written
+# here. A stock matched by more than one screen appears only in the first.
+#
+# A screen is its title on TradingView, or its ID (the last part of the
+# screener URL) when two screens share a title. List them with:
+#   python TVScreener/tv_screener_export.py --list
+#
+# The filters are read from the saved screens on every run, so change them on
+# TradingView, not here. The target watchlist must already exist and is CLEARED
+# before every import.
+
+TV_Scan:[Parabolic Short Scan, Parabolic Long Scan, Pre Market Gap Scan]

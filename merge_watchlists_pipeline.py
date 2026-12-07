@@ -27,6 +27,11 @@ CONFIGURATION FORMAT:
 Configuration File: config/merge_watchlists_pipeline.txt
 Format: target_watchlist:[source1,source2,source3]
 
+Optional section selection for a source can be written as:
+watchlist_name:Section1
+watchlist_name:PHARMACEUTICALS:PHARMA
+watchlist_name:[Section1,Section2,Section3]
+
 Each line defines one merge operation that will:
 1. Export the source watchlists from TradingView
 2. Merge them intelligently (removing duplicates, preserving order)
@@ -152,6 +157,58 @@ Output Results:
 import time
 import sys
 import os
+import re
+
+def split_top_level_items(text, delimiter=','):
+    """Split a delimited string while preserving nested bracketed groups."""
+    items = []
+    current = []
+    depth = 0
+
+    for char in text:
+        if char == '[':
+            depth += 1
+        elif char == ']' and depth > 0:
+            depth -= 1
+
+        if char == delimiter and depth == 0:
+            item = ''.join(current).strip()
+            if item:
+                items.append(item)
+            current = []
+            continue
+
+        current.append(char)
+
+    item = ''.join(current).strip()
+    if item:
+        items.append(item)
+
+    return items
+
+def parse_source_spec(source_spec):
+    """Split a source spec into watchlist name and optional section selector list."""
+    source_spec = source_spec.strip()
+    if ':' not in source_spec:
+        return source_spec, None
+
+    watchlist_name, section_selector = source_spec.split(':', 1)
+    watchlist_name = watchlist_name.strip()
+    section_selector = section_selector.strip()
+
+    if not section_selector:
+        return watchlist_name, None
+
+    if section_selector.startswith('[') and section_selector.endswith(']'):
+        section_selector = section_selector[1:-1].strip()
+        selectors = split_top_level_items(section_selector) if section_selector else []
+        return watchlist_name, selectors or None
+
+    selectors = [selector.strip() for selector in re.split(r'[|;]', section_selector) if selector.strip()]
+    if selectors:
+        return watchlist_name, selectors
+
+    return watchlist_name, [section_selector]
 
 def parse_merge_mappings():
     """
@@ -183,7 +240,6 @@ def parse_merge_mappings():
             print("Expected format: target:[source1,source2,source3]")
             return {}
         
-        import re
         mappings = {}
         lines = content.split('\n')
         
@@ -205,14 +261,14 @@ def parse_merge_mappings():
             sources_str = match.group(2).strip()
             
             # Parse source list
-            sources = [source.strip() for source in sources_str.split(',') if source.strip()]
+            sources = split_top_level_items(sources_str)
             
             if not sources:
                 print(f"⚠️  Warning: No sources specified for target '{target_name}' on line {line_num}")
                 continue
             
             mappings[target_name] = sources
-            print(f"  � {target_name} ← {sources}")
+            print(f"  📌 {target_name} ← {sources}")
         
         if not mappings:
             print(f"❌ Error: No valid mappings found in {config_file}")
@@ -240,7 +296,10 @@ def get_all_source_watchlists(mappings):
     """
     all_sources = set()
     for target, sources in mappings.items():
-        all_sources.update(sources)
+        for source_spec in sources:
+            source_name, _ = parse_source_spec(source_spec)
+            if source_name:
+                all_sources.add(source_name)
     
     source_list = list(all_sources)
     print(f"📋 Total unique source watchlists needed: {len(source_list)}")
@@ -352,7 +411,8 @@ def main():
     try:
         # Set up arguments for import script (import all target watchlists)
         original_argv = sys.argv.copy()
-        sys.argv = ['import_to_tv.py'] + target_watchlists
+        # Ensure we clear the watchlist before importing merged symbols
+        sys.argv = ['import_to_tv.py', '--clear-watchlist'] + target_watchlists
         
         # Execute import script with its own namespace
         import_namespace = {

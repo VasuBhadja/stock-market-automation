@@ -62,7 +62,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 from config.cookiemanager import get_cookies
 
 # API configuration
-BASE_URL = "https://www.stockscans.in/api/company/scan-companies"
+BASE_URL = "https://www.stockscans.in/api/company/scans/run"
 
 # Load cookies at module level
 cookies = get_cookies('stockscans')

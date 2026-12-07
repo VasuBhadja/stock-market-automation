@@ -1,4 +1,3 @@
-Focus List:[Pure Technical Buyable,A,EP]
-
-
+Focus List:[Current Trades, Pure Technical Buyable, A, TV_Scan]
+# Close Universe:[Pure Technical Buyable, Absolute Momentum, A, VCP, Delayed EP_Filtered]
 
